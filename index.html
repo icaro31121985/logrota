@@ -395,7 +395,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.6</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.7</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -1229,11 +1229,13 @@ function distKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 function mostrarEndereco(p, forcar) {
-  // Busca o endereço só se andou mais de 100 m e passou 1 minuto (economiza a cota de mapas)
-  if (!forcar && ultimaBusca && (distKm(ultimaBusca, p) < 0.1 || Date.now() - ultimaBusca.quando < 60000)) return;
+  // Busca o endereço só ao abrir e quando o motorista toca no cartão: cada busca gasta a cota diária
+  // gratuita do Google, que é dividida entre todos os motoristas. A posição do GPS continua atualizando.
+  if (!forcar) return;
+  if (ultimaBusca && distKm(ultimaBusca, p) < 0.3 && Date.now() - ultimaBusca.quando < 5 * 60000) return;
   ultimaBusca = { lat: p.lat, lng: p.lng, quando: Date.now() };
   google.script.run
-    .withSuccessHandler(function (end) { $('gpsTexto').textContent = end || 'Localização encontrada'; })
+    .withSuccessHandler(function (end) { $('gpsTexto').innerHTML = esc(end || 'Localização encontrada') + '<span style="display:block;font-size:11.5px;color:var(--mut);font-weight:600;margin-top:2px">Toque para atualizar</span>'; })
     .withFailureHandler(function () {})
     .enderecoDaCoordenada(p.lat, p.lng);
 }

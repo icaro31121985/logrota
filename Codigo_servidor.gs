@@ -226,8 +226,8 @@ function cidadePorCoordenada_(lat, lng) {
 function mensagemDeLimite_(e) {
   var msg = String(e && e.message || e);
   if (/short time|per second/i.test(msg)) return 'O Google Maps pediu uma pausa. Tente de novo em instantes.';
-  if (/too many times|limit|quota/i.test(msg)) {
-    return 'Sua conta Google atingiu o limite diário de mapas. Tente de novo amanhã.';
+  if (/too many times|limit|quota|muitas vezes|mesmo dia|limite|cota/i.test(msg)) {
+    return 'O limite diário gratuito do Google Maps acabou (é compartilhado por todos os motoristas). Ele renova em até 24 horas. Rotas de endereços já usados antes continuam funcionando.';
   }
   return 'O Google Maps não respondeu. Tente de novo. (' + msg + ')';
 }
