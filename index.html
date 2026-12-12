@@ -120,7 +120,38 @@
   .pac.ok .box{background:var(--suc);border-color:var(--suc);color:#fff}
   .desfazer{display:none;margin-top:4px;font-size:12.5px;font-weight:700;color:var(--dest);padding:0;text-decoration:underline}
   .card.ok .desfazer{display:inline-block}
-  .card.ok .btnEntregue,.card.ok .pacs{display:none}
+  @media (max-width:400px){
+    .acoesBarra{gap:6px}
+    #btnEntreguei{padding:0 11px;font-size:14px}
+    #rotaMaps{font-size:13.5px;gap:5px;min-width:0;white-space:nowrap}
+    #rotaMaps svg{width:16px;height:16px}
+    #porVez .grupo button{min-width:28px;padding:0 6px}
+  }
+  .card.ok .btnEntregue,.card.ok .pacs,.card.ok .linhaAcoes{display:none}
+  .linhaAcoes{display:flex;gap:8px}
+  .linhaAcoes .btnEntregue{flex:1}
+  .btnFalha{flex:none;height:50px;padding:0 14px;border-radius:12px;background:#FEF2F2;border:2px solid #FCA5A5;color:#B91C1C;font-weight:800;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .btnFalha:active{transform:scale(.97)}
+  .card.falha .num,.card.falha .check{background:#DC2626;border-color:#DC2626;color:#fff}
+  .card.falha{background:#FEF2F2;border-color:#FECACA}
+  .motivo{display:none;font-size:12.5px;font-weight:700;color:#B91C1C;margin-top:2px}
+  .card.falha .motivo{display:block}
+  #btnFalhaBarra{display:none;flex:none;width:46px;height:52px;border-radius:14px;background:#FEF2F2;border:2px solid #FCA5A5;color:#B91C1C;font-weight:900;font-size:20px;align-items:center;justify-content:center}
+  #insucesso{display:none;position:fixed;inset:0;background:rgba(11,19,36,.6);z-index:20;align-items:flex-end;justify-content:center;padding:12px}
+  #insucesso .caixa{background:#fff;border-radius:20px;padding:18px 16px;width:100%;max-width:440px;max-height:92vh;overflow:auto;box-shadow:0 20px 40px rgba(0,0,0,.3);margin-bottom:env(safe-area-inset-bottom)}
+  #insucesso h3{font-size:18px;margin:0}
+  #insucesso .sub{font-size:13px;color:var(--suave);margin:4px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #insucesso .motivos{display:flex;flex-direction:column;gap:8px}
+  #insucesso .motivos button{text-align:left;padding:13px 14px;border:2px solid var(--linha);border-radius:12px;font-size:15px;font-weight:650;background:#fff}
+  #insucesso .motivos button.sel{border-color:#DC2626;background:#FEF2F2;color:#991B1B}
+  #insucesso textarea{display:none;width:100%;margin-top:8px;border:2px solid var(--linha);border-radius:12px;padding:10px;font:inherit;font-size:15px;min-height:64px;box-sizing:border-box}
+  #insucesso .acoes{display:flex;gap:8px;margin-top:14px}
+  #insucesso .acoes button{flex:1;font-weight:800;padding:14px;border-radius:12px;font-size:15px}
+  #insConfirmar{background:#DC2626;color:#fff}
+  #insConfirmar:disabled{opacity:.45}
+  #insCancelar{background:#F1F5F9}
+  .relatorio{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:10px 12px;font-size:13.5px}
+  .relatorio button{flex:none;font-weight:800;color:var(--dest);font-size:13.5px;padding:6px 4px}
   .fotoWrap{position:relative;overflow:hidden;border-radius:999px;display:inline-flex}
   .fotoWrap input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px}
   .pill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--linha);color:var(--txt);font-size:13px;font-weight:600;padding:9px 14px;border-radius:999px}
@@ -211,19 +242,28 @@
   <div id="aviso"></div>
   <div id="extra"></div>
   <div id="lista"></div>
-  <p class="obs rodape">O arquivo é lido no seu celular. Só os endereços vão para o Google Maps. · LogRota v1</p>
+  <p class="obs rodape">O arquivo é lido no seu celular. Só os endereços vão para o Google Maps. · LogRota v2</p>
 </main>
 
 <div id="barraRota"><div class="dentro">
   <div id="agora"></div>
   <div class="acoesBarra">
     <button id="btnEntreguei" type="button">✓ Entreguei</button>
+    <button id="btnFalhaBarra" type="button" aria-label="Insucesso na entrega" title="Insucesso">✕</button>
     <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
     <div id="porVez">por vez<div class="grupo"><button data-n="4">4</button><button data-n="9">9</button></div></div>
   </div>
 </div></div>
 
 <div id="toast"></div>
+
+<div id="insucesso"><div class="caixa">
+  <h3>Insucesso na entrega</h3>
+  <div class="sub" id="insEndereco"></div>
+  <div class="motivos" id="insMotivos"></div>
+  <textarea id="insObs" placeholder="Escreva o motivo"></textarea>
+  <div class="acoes"><button id="insCancelar" type="button">Voltar</button><button id="insConfirmar" type="button" disabled>Registrar insucesso</button></div>
+</div></div>
 
 <div id="ajudaInst"><div class="caixa">
   <h3 id="aiTitulo">Instalar o LogRota</h3>
@@ -556,10 +596,11 @@ function aviso(texto, tipo) {
 function desenhar() {
   var total = estado.paradas.length;
   var feitas = estado.paradas.filter(function (p) { return p.entregue; }).length;
+  var falhas = estado.paradas.filter(function (p) { return p.entregue && p.insucesso; }).length;
   var entregasTotal = 0, entregasFeitas = 0;
   estado.paradas.forEach(function (p) { entregasTotal += p.entregas || 1; entregasFeitas += pacotesFeitos(p); });
   $('progNum').textContent = total ? entregasFeitas + '/' + entregasTotal : '0';
-  $('progTxt').textContent = total ? feitas + ' de ' + total + ' paradas concluídas'
+  $('progTxt').textContent = total ? feitas + ' de ' + total + ' paradas concluídas' + (falhas ? ' · ' + falhas + ' insucesso' + (falhas > 1 ? 's' : '') : '')
                                    : 'Suba o romaneio do dia para iniciar';
   $('progBar').style.width = total ? (100 * feitas / total) + '%' : '0';
 
@@ -570,6 +611,7 @@ function desenhar() {
       ' endereço(s) não localizado(s) no mapa — confira no romaneio:</b>' +
       estado.nao_localizados.map(function (e) { return '• ' + esc(e); }).join('<br>') + '</div>';
   }
+  if (feitas) extra += '<div class="relatorio"><span>Resumo do dia: ' + (feitas - falhas) + ' entregue' + (feitas - falhas === 1 ? '' : 's') + ' · ' + falhas + ' insucesso' + (falhas === 1 ? '' : 's') + '</span><button type="button" id="copiarRelatorio">Copiar resumo</button></div>';
   $('extra').innerHTML = extra;
 
   // Entrega atual = primeira parada ainda não marcada
@@ -579,6 +621,8 @@ function desenhar() {
   $('barraRota').style.display = total ? 'block' : 'none';
   $('btnEntreguei').style.display = atual >= 0 ? 'flex' : 'none';
   $('btnEntreguei').dataset.i = atual;
+  $('btnFalhaBarra').style.display = atual >= 0 ? 'flex' : 'none';
+  $('btnFalhaBarra').dataset.i = atual;
   montarRotaMaps(atual);
   if (!total) agora.style.display = 'none';
   else if (atual < 0) { agora.style.display = 'block'; agora.innerHTML = '<b>ROTA DO DIA</b><span>Todas as entregas concluídas ✓</span>'; }
@@ -609,12 +653,14 @@ function desenhar() {
     }
     var botaoEntregue = '<button class="btnEntregue" data-i="' + i + '">✓ ' +
       (rotulos.length > 1 ? 'Todos os ' + rotulos.length + ' pacotes entregues' : 'Pacote entregue') + '</button>';
-    return '<div class="card' + (p.entregue ? ' ok' : '') + (i === atual ? ' atual' : '') + '" id="parada' + i + '">' +
-      '<div class="linhaCard"><div class="num">' + (p.entregue ? '✓' : (i + 1)) + '</div>' +
+    var falhou = p.entregue && p.insucesso;
+    return '<div class="card' + (p.entregue ? ' ok' : '') + (falhou ? ' falha' : '') + (i === atual ? ' atual' : '') + '" id="parada' + i + '">' +
+      '<div class="linhaCard"><div class="num">' + (falhou ? '✕' : p.entregue ? '✓' : (i + 1)) + '</div>' +
         '<div class="info"><div class="end">' + esc(p.endereco) + '</div>' +
-          '<button class="desfazer" data-i="' + i + '">Desfazer entrega</button>' +
+          (falhou ? '<div class="motivo">✕ Insucesso: ' + esc(p.insucesso) + '</div>' : '') +
+          '<button class="desfazer" data-i="' + i + '">' + (falhou ? 'Desfazer insucesso' : 'Desfazer entrega') + '</button>' +
           (tags ? '<div class="meta">' + tags + '</div>' : '') + '</div>' +
-        '<button class="check" data-i="' + i + '" aria-label="Marcar como entregue">✓</button></div>' +
+        '<button class="check" data-i="' + i + '" aria-label="Marcar como entregue">' + (falhou ? '✕' : '✓') + '</button></div>' +
       (outros.length ? '<div class="obs">' + outros.map(esc).join('<br>') + '</div>' : '') +
       (p.precisao_baixa ? '<div class="alerta">⚠ ' + (p.bairro_diferente
           ? 'O Google achou este endereço em outro bairro — confira antes de ir.'
@@ -622,7 +668,7 @@ function desenhar() {
         (p.endereco_google ? '<br>No mapa: ' + esc(p.endereco_google) : '') + '</div>' : '') +
       '<div class="nav"><a class="maps" href="' + maps + '" target="_blank" rel="noopener">' + ICON_MAPS + 'Google Maps</a>' +
       '<a class="waze" href="' + waze + '" target="_blank" rel="noopener">' + ICON_WAZE + 'Waze</a></div>' +
-      blocoPacotes + botaoEntregue + '</div>';
+      blocoPacotes + '<div class="linhaAcoes">' + botaoEntregue + '<button class="btnFalha" data-i="' + i + '">✕ Insucesso</button></div></div>';
   }).join('');
 }
 
@@ -656,9 +702,10 @@ function montarRotaMaps(atual) {
     url += '&waypoints=' + proximas.slice(0, -1).map(function (p) { return encodeURIComponent(destinoMaps(p)); }).join('%7C');
   }
   botao.href = url;
+  var curto = window.innerWidth <= 400;
   botao.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' + (proximas.length > 1
-    ? 'Navegar (' + proximas.length + ' paradas)'
-    : 'Navegar (última)');
+    ? (curto ? 'Navegar · ' + proximas.length : 'Navegar (' + proximas.length + ' paradas)')
+    : (curto ? 'Navegar' : 'Navegar (última)'));
   botao.style.display = 'flex';
 }
 
@@ -676,7 +723,7 @@ function feitosDe(p) {
   }
   return p.feitos;
 }
-function pacotesFeitos(p) { return p.entregue ? (p.entregas || 1) : feitosDe(p).filter(Boolean).length; }
+function pacotesFeitos(p) { return (p.entregue && !p.insucesso) ? (p.entregas || 1) : feitosDe(p).filter(Boolean).length; }
 
 var timerToast = null;
 function toast(texto) {
@@ -696,6 +743,7 @@ function marcarParada(i, valor) {
   var p = estado.paradas[i];
   if (!p) return;
   p.entregue = valor;
+  delete p.insucesso; delete p.insucesso_hora;
   p.feitos = feitosDe(p).map(function () { return valor; });
   salvar(); desenhar();
   if (valor) {
@@ -707,7 +755,7 @@ function marcarParada(i, valor) {
       if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 150);
   } else {
-    toast('Entrega da parada ' + (i + 1) + ' desfeita.');
+    toast('Parada ' + (i + 1) + ' voltou para pendente.');
   }
 }
 
@@ -721,14 +769,83 @@ function alternarPacote(i, k) {
 }
 
 $('lista').addEventListener('click', function (ev) {
-  var b = ev.target.closest('.check, .btnEntregue, .desfazer, .pac');
+  var b = ev.target.closest('.check, .btnEntregue, .btnFalha, .desfazer, .pac');
   if (!b) return;
   var i = +b.dataset.i, p = estado.paradas[i];
   if (b.classList.contains('pac')) alternarPacote(i, +b.dataset.k);
   else if (b.classList.contains('desfazer')) marcarParada(i, false);
   else if (b.classList.contains('btnEntregue')) marcarParada(i, true);
+  else if (b.classList.contains('btnFalha')) abrirInsucesso(i);
   else marcarParada(i, !p.entregue);  // círculo do canto
 });
+// ------------------------------------------------ insucesso (não entregue, com motivo)
+var MOTIVOS = ['Cliente ausente', 'Endereço não encontrado', 'Endereço incompleto / número não existe', 'Recusado pelo cliente',
+               'Local fechado', 'Área de risco / sem acesso', 'Pacote avariado', 'Outro motivo'];
+var insParada = -1, insMotivo = '';
+function abrirInsucesso(i) {
+  var p = estado.paradas[i];
+  if (!p) return;
+  insParada = i; insMotivo = '';
+  $('insEndereco').textContent = 'Parada ' + (i + 1) + ' · ' + p.endereco;
+  $('insMotivos').innerHTML = MOTIVOS.map(function (m) { return '<button type="button" data-m="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
+  $('insObs').value = ''; $('insObs').style.display = 'none';
+  $('insConfirmar').disabled = true;
+  $('insucesso').style.display = 'flex';
+}
+function fecharInsucesso() { $('insucesso').style.display = 'none'; insParada = -1; }
+function atualizarConfirmar() {
+  $('insConfirmar').disabled = !insMotivo || (insMotivo === 'Outro motivo' && !$('insObs').value.trim());
+}
+$('insMotivos').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button');
+  if (!b) return;
+  insMotivo = b.dataset.m;
+  [].forEach.call(this.children, function (x) { x.classList.toggle('sel', x === b); });
+  $('insObs').style.display = insMotivo === 'Outro motivo' ? 'block' : 'none';
+  if (insMotivo === 'Outro motivo') $('insObs').focus();
+  atualizarConfirmar();
+});
+$('insObs').addEventListener('input', atualizarConfirmar);
+$('insCancelar').addEventListener('click', fecharInsucesso);
+$('insucesso').addEventListener('click', function (ev) { if (ev.target === this) fecharInsucesso(); });
+$('insConfirmar').addEventListener('click', function () {
+  var i = insParada, p = estado.paradas[i];
+  if (!p || !insMotivo) return;
+  var motivo = insMotivo === 'Outro motivo' ? $('insObs').value.trim() : insMotivo;
+  feitosDe(p);                      // guarda os pacotes que já tinham sido entregues
+  p.entregue = true; p.insucesso = motivo;
+  var d = new Date(); p.insucesso_hora = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  fecharInsucesso(); salvar(); desenhar();
+  var prox = proximaPendente();
+  toast(prox < 0 ? '✕ Insucesso registrado. Rota concluída.' : '✕ Insucesso registrado · próxima: parada ' + (prox + 1));
+  if (prox >= 0) setTimeout(function () { var c = $('parada' + prox); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+});
+$('btnFalhaBarra').addEventListener('click', function () { var i = +this.dataset.i; if (i >= 0) abrirInsucesso(i); });
+
+// Resumo do dia para mandar à base (WhatsApp etc.)
+function textoResumo() {
+  var ent = [], fal = [], pend = 0;
+  estado.paradas.forEach(function (p, i) {
+    var cods = (p.codigos || []).filter(function (c, k) { return !(p.insucesso && p.feitos && p.feitos[k]); });
+    var cod = cods.length ? ' (' + cods.join(', ') + ')' : '';
+    if (p.entregue && p.insucesso) fal.push('✕ ' + (i + 1) + '. ' + p.endereco + cod + ' — ' + p.insucesso + (p.insucesso_hora ? ' às ' + p.insucesso_hora : ''));
+    else if (p.entregue) ent.push(p);
+    else pend++;
+  });
+  var t = 'LogRota · resumo de ' + new Date().toLocaleDateString('pt-BR') + '\n' +
+          '✓ Entregues: ' + ent.length + ' parada(s)\n✕ Insucessos: ' + fal.length + '\n' + (pend ? '⏳ Pendentes: ' + pend + '\n' : '');
+  if (fal.length) t += '\nInsucessos:\n' + fal.join('\n');
+  return t;
+}
+$('extra').addEventListener('click', function (ev) {
+  if (!ev.target.closest('#copiarRelatorio')) return;
+  var t = textoResumo();
+  function ok() { toast('Resumo copiado. Cole no WhatsApp.'); }
+  if (navigator.share && NO_CELULAR) { navigator.share({ text: t }).catch(function () {}); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copie o resumo:', t); });
+  else prompt('Copie o resumo:', t);
+});
+
 $('btnEntreguei').addEventListener('click', function () {
   var i = +this.dataset.i;
   if (i >= 0) marcarParada(i, true);
