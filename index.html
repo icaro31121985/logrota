@@ -131,6 +131,11 @@
   #progTxt{font-size:12.5px;color:var(--mut);text-align:right;line-height:1.35}
   .barra{height:8px;background:var(--s3);border-radius:8px;overflow:hidden;margin-top:12px;display:flex}
   #progBar{height:100%;width:0;background:var(--lime);transition:width .4s}
+  .kmLinha{display:flex;gap:6px;margin-top:12px}
+  .kmLinha:empty{display:none}
+  .kmLinha span{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;font-weight:700;color:var(--mut);background:var(--s2);border:1px solid var(--linha);border-radius:12px;padding:7px 4px;white-space:nowrap}
+  .kmLinha b{font-size:14px}
+  .kmLinha b{color:var(--txt)}
   #progFalha{height:100%;width:0;background:var(--verm);transition:width .4s}
 
   /* Parada atual */
@@ -389,7 +394,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.4</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.5</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -406,6 +411,7 @@
       <div id="progTxt">Suba o romaneio do dia para iniciar</div>
     </div>
     <div class="barra"><div id="progBar"></div><div id="progFalha"></div></div>
+    <div class="kmLinha" id="kmInfo"></div>
   </div>
   <div id="extra"></div>
   <div id="barraRota">
@@ -864,7 +870,10 @@ function desenhar() {
       '<div class="navs"><a href="' + linkMaps(p) + '" target="_blank" rel="noopener">' + ICON_MAPS + 'Só esta no Maps</a>' +
       '<a href="' + linkWaze(p) + '" target="_blank" rel="noopener">' + ICON_WAZE + 'Waze</a></div>';
   }
-  $('seqInfo').textContent = total ? pend + ' restante' + (pend === 1 ? '' : 's') : '';
+  var km = kmDaRota(atual);
+  $('kmInfo').innerHTML = total && km.total > 0 ? '<span>Rodados<b>≈ ' + fmtKm(km.rodados) + '</b></span>' +
+    (atual >= 0 ? '<span>Faltam<b>≈ ' + fmtKm(km.restantes) + '</b></span>' : '') + '<span>Rota toda<b>≈ ' + fmtKm(km.total) + '</b></span>' : '';
+  $('seqInfo').textContent = total ? pend + ' restante' + (pend === 1 ? '' : 's') + (km.restantes > 0 && atual >= 0 ? ' · ≈ ' + fmtKm(km.restantes) : '') : '';
 
   $('lista').innerHTML = estado.paradas.map(function (p, i) {
     var falhou = p.entregue && p.insucesso;
@@ -886,6 +895,21 @@ function desenhar() {
   desenharInicio(total, feitas, pend);
 }
 
+// Estimativa de km: distância em linha reta entre as paradas, na ordem da rota, x 1,3 (ruas não são retas)
+var FATOR_RUA = 1.3;
+function kmDaRota(atual) {
+  var ant = estado.inicio || null, total = 0, rodados = 0;
+  estado.paradas.forEach(function (p, i) {
+    if (!isFinite(p.lat) || !isFinite(p.lng)) return;
+    var trecho = ant ? distKm(ant, p) * FATOR_RUA : 0;
+    total += trecho;
+    if (atual < 0 || i < atual) rodados += trecho;
+    ant = p;
+  });
+  return { total: total, rodados: rodados, restantes: Math.max(0, total - rodados) };
+}
+function fmtKm(v) { return (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' km'; }
+
 function desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pacFalhas) {
   if (!total) {
     $('resumoConteudo').innerHTML = '<div class="vazio bloco"><div class="ic"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg></div>' +
@@ -901,6 +925,12 @@ function desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pa
       '<div class="stat lime"><div class="v">' + (entregasTotal - entregasFeitas - pacFalhas) + '</div><div class="l">Pacotes pendentes</div></div>' +
       '<div class="stat"><div class="v">' + total + '</div><div class="l">Paradas na rota</div></div>' +
     '</div>';
+  var atualR = -1;
+  for (var k = 0; k < estado.paradas.length; k++) if (!estado.paradas[k].entregue) { atualR = k; break; }
+  var km = kmDaRota(atualR);
+  if (km.total > 0) h += '<div class="stats"><div class="stat"><div class="v">≈ ' + fmtKm(km.rodados) + '</div><div class="l">Km rodados</div></div>' +
+    '<div class="stat"><div class="v">≈ ' + fmtKm(km.total) + '</div><div class="l">Km da rota toda</div></div></div>' +
+    '<p class="obs" style="margin:-4px 2px 0">Km estimado pela distância entre as paradas na ordem da rota' + (estado.inicio ? ', a partir de onde você estava ao montar a rota' : ', a partir da 1ª parada') + '. O valor real pode variar.</p>';
   var devol = [];
   estado.paradas.forEach(function (p, i) {
     if (p.entregue && p.insucesso) devol.push('<div class="it"><div class="n">' + (i + 1) + '</div><div><div class="e">' + esc(p.endereco) + '</div><div class="p">✕ ' + esc(pacotesNaoEntregues(p).join(', ') || 'Pacote') + '</div></div></div>');
@@ -1229,6 +1259,7 @@ function processar(obterLido) {
     google.script.run
       .withSuccessHandler(function (r) {
         estado = { data: hoje(), origem: typeof origem === 'string' ? origem : '',
+                   inicio: typeof origem === 'object' ? { lat: origem.lat, lng: origem.lng } : null,
                    paradas: r.paradas.map(function (p) { p.entregue = false; return p; }),
                    nao_localizados: r.nao_localizados, avisos: r.avisos };
         salvar(); desenhar();
