@@ -399,7 +399,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.2</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.3</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -425,9 +425,9 @@
       <div class="veiculo" id="veiculo"><button type="button" data-v="carro">🚗 Carro</button><button type="button" data-v="moto">🏍 Moto</button></div>
       <div class="linhaNav">
         <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
-        <div id="porVez">por vez<div class="grupo"><button data-n="4" type="button">4</button><button data-n="9" type="button">9</button></div></div>
+        <div id="porVez">por vez<div class="grupo"><button data-n="1" type="button">1</button><button data-n="4" type="button">4</button><button data-n="9" type="button">9</button></div></div>
       </div>
-      <div class="dicaMaps" id="dicaMaps">Se o Maps abrir sem o botão <b>Iniciar</b>, toque no 🚗 no topo do Maps. Ele guarda o modo carro para as próximas vezes.</div>
+      <div class="dicaMaps" id="dicaMaps">No iPhone, o Google Maps às vezes não abre várias paradas (fica sem o botão <b>Iniciar</b>). Se acontecer, use <b>1</b> por vez.</div>
       <div class="linhaFeito">
         <button id="btnEntreguei" type="button">✓ Entreguei</button>
         <button id="btnFalhaBarra" type="button" aria-label="Não entregue">✕ Não entregue</button>
@@ -1046,10 +1046,10 @@ var veiculo = 'carro';
 try { veiculo = localStorage.getItem('logrota.veiculo') || 'carro'; } catch (e) {}
 // iPhone: o Google Maps não abre de forma confiável várias paradas vindas de link; vai uma por vez
 var IPHONE = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-function umaPorVez() { return veiculo === 'moto' || IPHONE; }
+function umaPorVez() { return veiculo === 'moto'; }
 function modoMaps() { return veiculo === 'moto' ? 'two-wheeler' : 'driving'; }
 var porVez = 4;
-try { porVez = Number(localStorage.getItem('logrota.porvez')) || 4; } catch (e) {}
+try { porVez = Number(localStorage.getItem('logrota.porvez')) || (IPHONE ? 1 : 4); } catch (e) { porVez = IPHONE ? 1 : 4; }
 function marcarPorVez() {
   [].forEach.call(document.querySelectorAll('#porVez button'), function (b) { b.classList.toggle('sel', Number(b.dataset.n) === porVez); });
 }
@@ -1067,7 +1067,7 @@ function montarRotaMaps(atual) {
   // Moto: o Google Maps não aceita várias paradas no modo moto, então vai uma parada por vez
   $('porVez').style.display = (NO_CELULAR && atual >= 0 && !umaPorVez()) ? 'flex' : 'none';
   [].forEach.call(document.querySelectorAll('#veiculo button'), function (b) { b.classList.toggle('sel', b.dataset.v === veiculo); });
-  $('dicaMaps').style.display = 'none';
+  $('dicaMaps').style.display = (IPHONE && !umaPorVez() && porVez > 1 && atual >= 0) ? 'block' : 'none';
   marcarPorVez();
   if (atual < 0) { botao.style.display = 'none'; return; }
   var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, umaPorVez() ? 1 : (NO_CELULAR ? porVez : 10));
@@ -1081,7 +1081,7 @@ function montarRotaMaps(atual) {
   var curto = window.innerWidth <= 400;
   botao.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' + (proximas.length > 1
     ? 'Navegar · ' + proximas.length + ' paradas'
-    : (umaPorVez() ? 'Navegar até a parada ' + (estado.paradas.indexOf(ultima) + 1) : 'Navegar até a última'));
+    : ((umaPorVez() || porVez === 1) ? 'Navegar até a parada ' + (estado.paradas.indexOf(ultima) + 1) : 'Navegar até a última'));
   botao.style.display = 'flex';
 }
 
