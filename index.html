@@ -395,7 +395,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.8</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.9</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -1049,7 +1049,7 @@ $('porVez').addEventListener('click', function (ev) {
   desenhar();
 });
 // Para o Maps vai o endereço corrigido pelo Google (ou as coordenadas), nunca o texto lido do romaneio
-function destinoMaps(p) { return p.endereco_google || (p.lat + ',' + p.lng); }
+function destinoMaps(p) { return (isFinite(p.lat) && isFinite(p.lng)) ? (Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6)) : (p.endereco_google || p.endereco); }
 function montarRotaMaps(atual) {
   var botao = $('rotaMaps');
   $('porVez').style.display = (NO_CELULAR && atual >= 0) ? 'flex' : 'none';
