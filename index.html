@@ -203,6 +203,7 @@
   .tag{font-size:11px;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:7px;background:var(--s3);color:#3F3F46}
   .tag.qtd{background:rgba(37,99,235,.09);color:#1D4ED8}
   .tag.agora{background:var(--lime);color:var(--tinta)}
+  .tag.fora{background:rgba(124,58,237,.1);color:#6D28D9}
   .tag.prio{background:var(--ambarBg);color:var(--ambar)}
   .alerta{font-size:12.5px;line-height:1.45;color:#92400E;background:var(--ambarBg);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:8px 10px;margin-top:8px}
   .acoesCard{flex:none;display:flex;gap:5px;align-items:center}
@@ -394,7 +395,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.5</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.6</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -780,6 +781,8 @@ function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destinatio
 function linkWaze(p) { return 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes'; }
 function tagsDe(p, comAgora) {
   var tags = '';
+  var fa = (window.__area && window.__area.fora || []).filter(function (f) { return estado.paradas[f.i] === p; })[0];
+  if (fa) tags += '<span class="tag fora">📍 Fora da área · ' + fmtKm(fa.km) + ' das outras</span>';
   if (comAgora) tags += '<span class="tag agora">AGORA</span>';
   if (p.prioridade && p.prioridade < 50) tags += '<span class="tag prio">⚡ Prioridade' + (p.prioridade_txt ? ' · ' + esc(p.prioridade_txt) : '') + '</span>';
   if (p.entregas > 1) tags += '<span class="tag qtd">' + p.entregas + ' pacotes</span>';
@@ -802,6 +805,7 @@ function anel(pct, tam, cor) {
 }
 
 function desenhar() {
+  window.__area = analisarArea();
   var total = estado.paradas.length;
   var feitas = estado.paradas.filter(function (p) { return p.entregue; }).length;
   var falhas = estado.paradas.filter(function (p) { return p.entregue && p.insucesso; }).length;
@@ -870,6 +874,7 @@ function desenhar() {
       '<div class="navs"><a href="' + linkMaps(p) + '" target="_blank" rel="noopener">' + ICON_MAPS + 'Só esta no Maps</a>' +
       '<a href="' + linkWaze(p) + '" target="_blank" rel="noopener">' + ICON_WAZE + 'Waze</a></div>';
   }
+  window.__area = analisarArea();
   var km = kmDaRota(atual);
   $('kmInfo').innerHTML = total && km.total > 0 ? '<span>Rodados<b>≈ ' + fmtKm(km.rodados) + '</b></span>' +
     (atual >= 0 ? '<span>Faltam<b>≈ ' + fmtKm(km.restantes) + '</b></span>' : '') + '<span>Rota toda<b>≈ ' + fmtKm(km.total) + '</b></span>' : '';
@@ -908,6 +913,41 @@ function kmDaRota(atual) {
   });
   return { total: total, rodados: rodados, restantes: Math.max(0, total - rodados) };
 }
+// Pacotes fora da área: longe do "miolo" da rota (onde está a maioria das entregas)
+var LIMITE_FORA_KM = 1.5;
+function mediana_(v) { var a = v.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
+function analisarArea() {
+  var ps = estado.paradas.filter(function (p) { return isFinite(p.lat) && isFinite(p.lng); });
+  if (ps.length < 5) return { fora: [], ponta: 0 };
+  var centro = { lat: mediana_(ps.map(function (p) { return p.lat; })), lng: mediana_(ps.map(function (p) { return p.lng; })) };
+  var dc = ps.map(function (p) { return distKm(centro, p); });
+  var corte = dc.slice().sort(function (a, b) { return a - b; })[Math.floor(dc.length * 0.8)];
+  var miolo = ps.filter(function (p, i) { return dc[i] <= corte; });
+  var fora = [];
+  estado.paradas.forEach(function (p, i) {
+    if (!isFinite(p.lat) || miolo.indexOf(p) >= 0) return;
+    var perto = Infinity;
+    miolo.forEach(function (q) { var d = distKm(p, q); if (d < perto) perto = d; });
+    perto *= FATOR_RUA;
+    if (perto < LIMITE_FORA_KM) return;
+    var ant = i > 0 ? estado.paradas[i - 1] : estado.inicio, prox = estado.paradas[i + 1];
+    var desvio = (ant ? distKm(ant, p) : 0) + (prox ? distKm(p, prox) : 0) - (ant && prox ? distKm(ant, prox) : 0);
+    fora.push({ i: i, km: perto, desvio: Math.max(0, desvio * FATOR_RUA), centro: distKm(centro, p) * FATOR_RUA });
+  });
+  var ponta = 0;
+  for (var a = 0; a < ps.length; a++) for (var b = a + 1; b < ps.length; b++) { var d = distKm(ps[a], ps[b]); if (d > ponta) ponta = d; }
+  return { fora: fora, ponta: ponta * FATOR_RUA };
+}
+function textoForaDeRota(an) {
+  var t = 'LogRota · pacotes fora da área da rota (' + new Date().toLocaleDateString('pt-BR') + ')\n';
+  an.fora.forEach(function (f) {
+    var p = estado.paradas[f.i];
+    t += '\n• ' + p.endereco + (p.codigos && p.codigos.length ? ' (' + p.codigos.join(', ') + ')' : '') +
+         '\n  ≈ ' + fmtKm(f.km) + ' das outras entregas · desvio ≈ ' + fmtKm(f.desvio) + ' na rota';
+  });
+  return t + '\n\nÁrea da rota: ≈ ' + fmtKm(an.ponta) + ' de ponta a ponta.';
+}
+
 function fmtKm(v) { return (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' km'; }
 
 function desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pacFalhas) {
@@ -931,6 +971,15 @@ function desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pa
   if (km.total > 0) h += '<div class="stats"><div class="stat"><div class="v">≈ ' + fmtKm(km.rodados) + '</div><div class="l">Km rodados</div></div>' +
     '<div class="stat"><div class="v">≈ ' + fmtKm(km.total) + '</div><div class="l">Km da rota toda</div></div></div>' +
     '<p class="obs" style="margin:-4px 2px 0">Km estimado pela distância entre as paradas na ordem da rota' + (estado.inicio ? ', a partir de onde você estava ao montar a rota' : ', a partir da 1ª parada') + '. O valor real pode variar.</p>';
+  var an = window.__area || { fora: [] };
+  if (an.fora.length) {
+    h += '<div class="secao">Fora da área da rota</div><div class="bloco devol">' + an.fora.map(function (f) {
+      var p = estado.paradas[f.i];
+      return '<div class="it"><div class="n" style="background:rgba(124,58,237,.1);color:#6D28D9">' + (f.i + 1) + '</div><div><div class="e">' + esc(p.endereco) + '</div>' +
+        '<div class="p" style="color:#6D28D9">≈ ' + fmtKm(f.km) + ' das outras entregas · desvio ≈ ' + fmtKm(f.desvio) + '</div></div></div>';
+    }).join('') + '</div><button class="btnSec" type="button" id="copiarFora">Copiar lista para o time de roteirização</button>';
+  }
+  if (an.ponta) h += '<p class="obs" style="margin:-4px 2px 0">Área da rota: ≈ ' + fmtKm(an.ponta) + ' de ponta a ponta.' + (an.fora.length ? ' "Fora da área" = a mais de ' + fmtKm(LIMITE_FORA_KM) + ' da região onde está a maioria das entregas.' : '') + '</p>';
   var devol = [];
   estado.paradas.forEach(function (p, i) {
     if (p.entregue && p.insucesso) devol.push('<div class="it"><div class="n">' + (i + 1) + '</div><div><div class="e">' + esc(p.endereco) + '</div><div class="p">✕ ' + esc(pacotesNaoEntregues(p).join(', ') || 'Pacote') + '</div></div></div>');
@@ -947,6 +996,15 @@ function desenharInicio(total, feitas, pend) {
   c.innerHTML = anel(feitas / total, 52) + '<div class="t"><b>' + (pend ? 'Rota em andamento' : 'Rota de hoje concluída') + '</b><span>' + feitas + ' de ' + total + ' paradas · ' + pend + ' restante' + (pend === 1 ? '' : 's') + '</span></div>' +
     '<span class="seta">' + (pend ? 'Continuar' : 'Ver') + ' →</span>';
 }
+
+document.addEventListener('click', function (ev) {
+  if (!ev.target.closest('#copiarFora')) return;
+  var t = textoForaDeRota(window.__area || analisarArea());
+  function ok() { toast('Lista copiada. Cole no WhatsApp.'); }
+  if (navigator.share && NO_CELULAR) { navigator.share({ text: t }).catch(function () {}); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt('Copie a lista:', t); });
+  else prompt('Copie a lista:', t);
+});
 
 // ------------------------------------------------ abas
 var abaAtual = 'Inicio';

@@ -314,26 +314,106 @@ function ordenarParadas_(base, paradas, avisos, voltar) {
   return resultado;
 }
 
-function ordenarGrupo_(base, paradas, avisos, destinoFinal) {
-  var ordem = vizinhoMaisProximo_(base, paradas);
-  var blocos = [];
-  for (var i = 0; i < ordem.length; i += PARADAS_POR_CHAMADA) blocos.push(ordem.slice(i, i + PARADAS_POR_CHAMADA));
-  var resultado = [], atual = base;
-  blocos.forEach(function (bloco, n) {
-    var destino = n + 1 < blocos.length ? blocos[n + 1][0] : (destinoFinal || bloco[bloco.length - 1]);
-    var indices;
-    try {
-      indices = tentarOtimizar_(atual, destino, bloco);
-    } catch (e) {
-      console.log('Otimização do bloco ' + (n + 1) + ' falhou: ' + e.message);
-      if (/limite diário/.test(e.message)) throw e;
-      var aviso = 'Parte da rota foi ordenada só por proximidade (o Google Maps não respondeu).';
-      if (avisos.indexOf(aviso) < 0) avisos.push(aviso);
-      indices = bloco.map(function (_, k) { return k; });
+// ---------------------------------------------------------------- ordem das paradas
+// 1) Começa pelos aglomerados (onde há mais pacotes juntos) e ajusta a rota inteira
+//    para entregar o máximo de pacotes cedo, sem rodar a mais.
+// 2) O Google Maps acerta a ordem fina pelas ruas, em trechos sobrepostos.
+var PESO_PACOTES = 1;          // 0 = só menos km; maior = prioriza entregar mais pacotes cedo
+var RAIO_AGLOMERADO_KM = 0.4;  // pacotes a até 400 m contam como "juntos"
+var TEMPO_MAX_BUSCA_MS = 9000;
+
+function kmRua_(a, b) { return distanciaKm_(a, b) * 1.3; }
+
+function custoRota_(base, ordem, fim) {
+  var km = 0, soma = 0, pac = 0, ant = base;
+  for (var i = 0; i < ordem.length; i++) {
+    km += kmRua_(ant, ordem[i]);
+    var n = ordem[i].entregas || 1; soma += n * km; pac += n; ant = ordem[i];
+  }
+  if (fim) km += kmRua_(ant, fim);
+  return km + (pac ? PESO_PACOTES * soma / pac : 0);
+}
+
+function gulosoAglomerados_(base, pontos) {
+  var rest = pontos.slice(), ordem = [], atual = base;
+  while (rest.length) {
+    var mi = 0, ms = -Infinity;
+    for (var i = 0; i < rest.length; i++) {
+      var viz = 0;
+      for (var j = 0; j < rest.length; j++) if (distanciaKm_(rest[i], rest[j]) <= RAIO_AGLOMERADO_KM) viz += (rest[j].entregas || 1);
+      var nota = viz / (kmRua_(atual, rest[i]) + 0.3);
+      if (nota > ms) { ms = nota; mi = i; }
     }
-    var ordenado = indices.map(function (k) { return bloco[k]; });
-    resultado = resultado.concat(ordenado);
-    atual = ordenado[ordenado.length - 1];
+    atual = rest.splice(mi, 1)[0];
+    ordem.push(atual);
+  }
+  return ordem;
+}
+
+// Busca local na rota inteira: inverte trechos (2-opt) e muda paradas de lugar (or-opt)
+function melhorarRota_(base, ordem, fim, prazo) {
+  var melhor = ordem.slice(), cm = custoRota_(base, melhor, fim), n = melhor.length, mudou = true;
+  while (mudou && Date.now() < prazo) {
+    mudou = false;
+    for (var i = 0; i < n - 1 && Date.now() < prazo; i++) {
+      for (var j = i + 1; j < n; j++) {
+        var c = melhor.slice(0, i).concat(melhor.slice(i, j + 1).reverse(), melhor.slice(j + 1));
+        var cc = custoRota_(base, c, fim);
+        if (cc < cm - 1e-9) { melhor = c; cm = cc; mudou = true; }
+      }
+    }
+    for (var len = 1; len <= 3 && Date.now() < prazo; len++) {
+      for (var a = 0; a + len <= n; a++) {
+        var seg = melhor.slice(a, a + len), resto = melhor.slice(0, a).concat(melhor.slice(a + len));
+        for (var k = 0; k <= resto.length; k++) {
+          if (k === a) continue;
+          var c2 = resto.slice(0, k).concat(seg, resto.slice(k)), cc2 = custoRota_(base, c2, fim);
+          if (cc2 < cm - 1e-9) {
+            melhor = c2; cm = cc2; mudou = true;
+            seg = melhor.slice(a, a + len); resto = melhor.slice(0, a).concat(melhor.slice(a + len));
+          }
+        }
+      }
+    }
+  }
+  return melhor;
+}
+
+function ordenarGrupo_(base, paradas, avisos, destinoFinal) {
+  if (paradas.length < 2) return paradas.slice();
+  var prazo = Date.now() + TEMPO_MAX_BUSCA_MS;
+  var a = melhorarRota_(base, gulosoAglomerados_(base, paradas), destinoFinal, prazo);
+  var b = melhorarRota_(base, vizinhoMaisProximo_(base, paradas), destinoFinal, Date.now() + 2500);
+  var ordem = custoRota_(base, b, destinoFinal) < custoRota_(base, a, destinoFinal) ? b : a;
+
+  // Ajuste fino pelas ruas: o Google reordena trechos de até 23 paradas com início e fim fixos.
+  // Duas passadas deslocadas para corrigir também as emendas entre os trechos.
+  var falhou = false;
+  [0, Math.floor(PARADAS_POR_CHAMADA / 2)].forEach(function (desloc) {
+    if (falhou || ordem.length < 3) return;
+    for (var ini = desloc; ini < ordem.length; ini += PARADAS_POR_CHAMADA) {
+      var fimIdx = Math.min(ini + PARADAS_POR_CHAMADA, ordem.length);
+      var bloco = ordem.slice(ini, fimIdx);
+      var ultimoBloco = fimIdx >= ordem.length;
+      var origem = ini === 0 ? base : ordem[ini - 1];
+      var destino;
+      if (!ultimoBloco) destino = ordem[fimIdx];
+      else if (destinoFinal) destino = destinoFinal;
+      else { destino = bloco[bloco.length - 1]; bloco = bloco.slice(0, -1); }
+      if (bloco.length < 2) continue;
+      try {
+        var idx = tentarOtimizar_(origem, destino, bloco);
+        var novo = idx.map(function (k) { return bloco[k]; });
+        for (var t = 0; t < novo.length; t++) ordem[ini + t] = novo[t];
+      } catch (e) {
+        console.log('Ajuste pelo Google falhou: ' + e.message);
+        if (/limite diário/.test(e.message)) throw e;
+        falhou = true;
+        var aviso = 'Parte da rota foi ordenada só por proximidade (o Google Maps não respondeu).';
+        if (avisos.indexOf(aviso) < 0) avisos.push(aviso);
+        return;
+      }
+    }
   });
-  return resultado;
+  return ordem;
 }
