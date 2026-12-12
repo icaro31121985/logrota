@@ -399,7 +399,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.1</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.2</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -1044,6 +1044,9 @@ var NO_CELULAR = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 // No celular o Google garante 4 paradas por link; o app Maps pode aceitar até 9 (o entregador escolhe)
 var veiculo = 'carro';
 try { veiculo = localStorage.getItem('logrota.veiculo') || 'carro'; } catch (e) {}
+// iPhone: o Google Maps não abre de forma confiável várias paradas vindas de link; vai uma por vez
+var IPHONE = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function umaPorVez() { return veiculo === 'moto' || IPHONE; }
 function modoMaps() { return veiculo === 'moto' ? 'two-wheeler' : 'driving'; }
 var porVez = 4;
 try { porVez = Number(localStorage.getItem('logrota.porvez')) || 4; } catch (e) {}
@@ -1062,22 +1065,23 @@ function destinoMaps(p) { return (isFinite(p.lat) && isFinite(p.lng)) ? (Number(
 function montarRotaMaps(atual) {
   var botao = $('rotaMaps');
   // Moto: o Google Maps não aceita várias paradas no modo moto, então vai uma parada por vez
-  $('porVez').style.display = (NO_CELULAR && atual >= 0 && veiculo !== 'moto') ? 'flex' : 'none';
+  $('porVez').style.display = (NO_CELULAR && atual >= 0 && !umaPorVez()) ? 'flex' : 'none';
   [].forEach.call(document.querySelectorAll('#veiculo button'), function (b) { b.classList.toggle('sel', b.dataset.v === veiculo); });
-  $('dicaMaps').style.display = (NO_CELULAR && veiculo !== 'moto' && atual >= 0) ? 'block' : 'none';
+  $('dicaMaps').style.display = 'none';
   marcarPorVez();
   if (atual < 0) { botao.style.display = 'none'; return; }
-  var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, veiculo === 'moto' ? 1 : (NO_CELULAR ? porVez : 10));
+  var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, umaPorVez() ? 1 : (NO_CELULAR ? porVez : 10));
   var ultima = proximas[proximas.length - 1];
   var url = 'https://www.google.com/maps/dir/?api=1&travelmode=' + modoMaps() + '&dir_action=navigate&destination=' + encodeURIComponent(destinoMaps(ultima));
   if (proximas.length > 1) {
+    url = url.replace('&dir_action=navigate', '');
     url += '&waypoints=' + proximas.slice(0, -1).map(function (p) { return encodeURIComponent(destinoMaps(p)); }).join('%7C');
   }
   botao.href = url;
   var curto = window.innerWidth <= 400;
   botao.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' + (proximas.length > 1
     ? 'Navegar · ' + proximas.length + ' paradas'
-    : (veiculo === 'moto' ? 'Navegar até a parada ' + (estado.paradas.indexOf(ultima) + 1) : 'Navegar até a última'));
+    : (umaPorVez() ? 'Navegar até a parada ' + (estado.paradas.indexOf(ultima) + 1) : 'Navegar até a última'));
   botao.style.display = 'flex';
 }
 
@@ -1086,7 +1090,7 @@ $('veiculo').addEventListener('click', function (ev) {
   veiculo = b.dataset.v;
   try { localStorage.setItem('logrota.veiculo', veiculo); } catch (e) {}
   desenhar();
-  toast(veiculo === 'moto' ? '🏍 Moto: o Maps abre uma parada por vez' : '🚗 Carro: o Maps abre várias paradas');
+  toast(veiculo === 'moto' ? '🏍 Moto selecionada' : '🚗 Carro selecionado');
 });
 
 // ------------------------------------------------ entregas (por parada e por pacote)
