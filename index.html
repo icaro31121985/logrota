@@ -6,7 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>LogRota</title>
 <meta name="description" content="Roteirização de entregas: sobe o romaneio e monta a melhor rota.">
-<meta name="theme-color" content="#0B1324">
+<meta name="theme-color" content="#0B0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,239 +17,376 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LogRota">
 <style>
-  :root{--prim:#0B1324;--prim2:#16213A;--dest:#2563EB;--dest2:#1D4ED8;--suc:#10B981;--suc2:#059669;--alerta:#F59E0B;
-        --fundo:#F2F4F8;--card:#fff;--txt:#0F172A;--suave:#64748B;--linha:#E2E8F0;--raio:16px}
+  :root{
+    --bg:#0B0E13;--s1:#131821;--s2:#1A202B;--s3:#232B38;--linha:rgba(255,255,255,.08);--linha2:rgba(255,255,255,.14);
+    --txt:#F2F4F7;--mut:#8C96A8;--mut2:#5D6778;
+    --lime:#C8F03C;--lime2:#B4DC28;--tinta:#10160A;
+    --verde:#2BD97C;--verdeBg:rgba(43,217,124,.12);--verm:#FF5A5F;--vermBg:rgba(255,90,95,.12);--ambar:#FFB020;--ambarBg:rgba(255,176,32,.12);--azul:#5B9BFF;
+    --r:18px;--rs:12px;--nav:68px;
+  }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--fundo);color:var(--txt);-webkit-font-smoothing:antialiased}
+  html{background:var(--bg)}
+  body{margin:0;font-family:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
   svg{display:block}
   button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  a{color:inherit}
+  .esconde{display:none!important}
 
-  /* Cabeçalho */
-  header{background:linear-gradient(160deg,var(--prim2),var(--prim));color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 20px;border-radius:0 0 24px 24px;box-shadow:0 6px 20px rgba(11,19,36,.18)}
-  .topo{display:flex;align-items:center;justify-content:space-between}
-  .marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
-  .marca .logo{width:36px;height:36px;border-radius:11px;background:var(--suc);display:flex;align-items:center;justify-content:center}
-  .marca .logo svg{width:21px;height:21px;fill:#fff}
-  .marca small{display:block;font-size:11px;font-weight:500;color:rgba(255,255,255,.6);letter-spacing:.02em}
-  .contador{text-align:right}
-  .contador b{display:block;font-size:22px;font-weight:800;line-height:1}
-  .contador span{font-size:11px;color:rgba(255,255,255,.6)}
-  #progTxt{font-size:12.5px;color:rgba(255,255,255,.7);margin:14px 0 7px}
-  .barra{height:8px;background:rgba(255,255,255,.12);border-radius:8px;overflow:hidden}
-  .barra div{height:100%;width:0;background:linear-gradient(90deg,var(--suc),#34D399);border-radius:8px;transition:width .4s}
-  #gpsInfo{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);cursor:pointer;font-size:13.5px;line-height:1.35}
-  #gpsInfo svg{width:18px;height:18px;fill:#34D399;flex:none;margin-top:1px}
-  #gpsInfo b{display:block;font-size:10.5px;letter-spacing:.06em;color:rgba(255,255,255,.55);font-weight:700}
-  #gpsInfo.erro{background:#FEF3C7;color:#92400E}
-  #gpsInfo.erro b{color:#B45309}
-  #gpsInfo.erro svg{fill:#D97706}
+  /* Barra do topo */
+  .appbar{position:sticky;top:0;z-index:6;background:rgba(11,14,19,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--linha);padding:calc(10px + env(safe-area-inset-top)) 18px 10px}
+  .appbar .dentro{max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:space-between}
+  .marca{display:flex;align-items:center;gap:10px}
+  .marca svg{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1px var(--linha2)}
+  .marca .nome{font-weight:800;font-size:19px;letter-spacing:-.02em}
+  .marca .nome i{font-style:normal;color:var(--lime)}
+  .status{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--mut);background:var(--s2);border:1px solid var(--linha);padding:6px 10px;border-radius:999px}
+  .status .ponto{width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 0 3px rgba(43,217,124,.18)}
+  .status.off .ponto{background:var(--ambar);box-shadow:0 0 0 3px rgba(255,176,32,.18)}
 
-  /* Conteúdo */
-  main{padding:16px 16px 150px;display:flex;flex-direction:column;gap:12px;max-width:600px;margin:0 auto}
-  .upwrap{position:relative;overflow:hidden;border-radius:var(--raio);box-shadow:0 6px 16px rgba(37,99,235,.28)}
-  .upwrap.ocupado{opacity:.6;pointer-events:none}
-  .btnPrim{background:linear-gradient(135deg,var(--dest),var(--dest2));color:#fff;border-radius:var(--raio);min-height:64px;font-weight:700;font-size:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 16px}
-  .btnPrim svg{width:24px;height:24px;fill:#fff;flex:none}
-  .btnPrim small{display:block;font-size:12px;font-weight:500;opacity:.8}
-  .btnPrim:disabled{opacity:.6;pointer-events:none}
+  /* Telas */
+  main{max-width:620px;margin:0 auto;padding:16px 16px calc(var(--nav) + 28px + env(safe-area-inset-bottom))}
+  .tela{display:none;flex-direction:column;gap:14px;animation:entra .22s ease}
+  .tela.on{display:flex}
+  @keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .saud{margin:4px 2px 2px}
+  .saud h1{font-size:25px;font-weight:800;letter-spacing:-.03em;margin:0}
+  .saud p{margin:3px 0 0;color:var(--mut);font-size:14px}
+  #resumoConteudo{display:flex;flex-direction:column;gap:14px}
+  .secao{font-size:12px;font-weight:800;letter-spacing:.09em;color:var(--mut);text-transform:uppercase;margin:8px 2px -4px}
+  .bloco{background:var(--s1);border:1px solid var(--linha);border-radius:var(--r)}
+  .obs{font-size:12.5px;color:var(--mut);line-height:1.45}
+  .rodape{text-align:center;margin:6px 0 0;color:var(--mut2)}
+
+  /* Localização */
+  #gpsInfo{display:flex;gap:12px;align-items:center;padding:14px;cursor:pointer;background:var(--s1);border:1px solid var(--linha);border-radius:var(--r)}
+  #gpsInfo .ic{position:relative;flex:none;width:40px;height:40px;border-radius:12px;background:var(--verdeBg);display:flex;align-items:center;justify-content:center}
+  #gpsInfo .ic svg{width:20px;height:20px;fill:var(--verde)}
+  #gpsInfo .ic:after{content:"";position:absolute;inset:-1px;border-radius:12px;border:2px solid var(--verde);opacity:0;animation:pulsa 2.4s infinite}
+  @keyframes pulsa{0%{opacity:.6;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
+  #gpsInfo b{display:block;font-size:10.5px;letter-spacing:.09em;color:var(--mut);font-weight:800;margin-bottom:2px}
+  #gpsTexto{font-size:14.5px;font-weight:650;line-height:1.35}
+  #gpsInfo.erro{background:var(--ambarBg);border-color:rgba(255,176,32,.3)}
+  #gpsInfo.erro .ic{background:rgba(255,176,32,.18)}
+  #gpsInfo.erro .ic svg{fill:var(--ambar)}
+  #gpsInfo.erro .ic:after{display:none}
+  #gpsInfo.erro #gpsTexto{color:#FFD58A;font-size:13.5px}
+
+  /* Rota em andamento (início) */
+  #continuar{display:none;align-items:center;gap:14px;padding:14px;cursor:pointer;background:linear-gradient(135deg,#1B2410,#131821 60%);border:1px solid rgba(200,240,60,.25);border-radius:var(--r)}
+  #continuar .anel{flex:none}
+  #continuar .t{flex:1;min-width:0}
+  #continuar .t b{display:block;font-size:15.5px}
+  #continuar .t span{font-size:13px;color:var(--mut)}
+  #continuar .seta{flex:none;background:var(--lime);color:var(--tinta);font-weight:800;font-size:14px;padding:10px 14px;border-radius:12px}
+
+  /* Subir romaneio */
+  .upwrap{position:relative;overflow:hidden;border-radius:var(--r);border:1.5px dashed rgba(200,240,60,.45);background:radial-gradient(120% 140% at 0% 0%,rgba(200,240,60,.10),transparent 55%),var(--s1)}
+  .upwrap.ocupado{opacity:.55;pointer-events:none}
+  .up{display:flex;align-items:center;gap:16px;padding:20px 18px;min-height:96px}
+  .up .ic{flex:none;width:54px;height:54px;border-radius:16px;background:var(--lime);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(200,240,60,.25)}
+  .up .ic svg{width:26px;height:26px;fill:var(--tinta)}
+  .up b{display:block;font-size:18px;font-weight:800;letter-spacing:-.01em}
+  .up small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
   #arquivo{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px}
-  .opcoes{display:flex;gap:8px;flex-wrap:wrap}
-  .linkColar,.outroLugar summary{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--linha);color:var(--txt);font-size:13px;font-weight:600;padding:9px 14px;border-radius:999px;cursor:pointer;list-style:none}
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile,.outroLugar summary{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;padding:14px;background:var(--s1);border:1px solid var(--linha);border-radius:var(--r);cursor:pointer;list-style:none;min-height:96px}
+  .tile .ic,.outroLugar summary .ic{width:34px;height:34px;border-radius:10px;background:var(--s3);display:flex;align-items:center;justify-content:center}
+  .tile svg,.outroLugar summary svg{width:18px;height:18px;fill:var(--txt)}
+  .tile b,.outroLugar summary b{font-size:14.5px;font-weight:750;display:block}
+  .tile span.d,.outroLugar summary span.d{font-size:12px;color:var(--mut);display:block;margin-top:1px}
   .outroLugar summary::-webkit-details-marker{display:none}
-  .outroLugar{flex:1 1 100%}
-  .outroLugar[open] summary{background:#EEF2FF;border-color:#C7D2FE;color:var(--dest2)}
-  .campo{display:block;margin-top:8px;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:8px 12px}
-  .campo span{font-size:11.5px;color:var(--suave);font-weight:600}
-  .campo input{width:100%;border:0;outline:0;font-size:15px;padding:3px 0;background:transparent;color:var(--txt)}
-  #colarBox{background:var(--card);border:1px solid var(--linha);border-radius:var(--raio);padding:12px}
-  #colarBox textarea{width:100%;border:1px solid var(--linha);border-radius:10px;padding:10px;font:inherit;font-size:14px;margin-bottom:10px;resize:vertical}
-  #colarBox .btnPrim{min-height:48px;font-size:15px}
-  #aviso{display:none;padding:12px 14px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.35}
-  .extra{background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:12px;font-size:13px;line-height:1.45}
-  .extra b{display:block;margin-bottom:4px}
-  .obs{font-size:12.5px;color:var(--suave);line-height:1.4}
-  .rodape{text-align:center;margin-top:6px}
+  .outroLugar[open]{grid-column:1/-1}
+  .outroLugar[open] summary{border-color:rgba(200,240,60,.4);border-radius:var(--r) var(--r) 0 0;min-height:0;flex-direction:row;align-items:center}
+  .campo{display:block;background:var(--s2);border:1px solid var(--linha);border-top:0;border-radius:0 0 var(--r) var(--r);padding:12px 14px}
+  .campo span{font-size:11.5px;color:var(--mut);font-weight:700;letter-spacing:.02em}
+  .campo input{width:100%;border:0;outline:0;font:inherit;font-size:15.5px;padding:6px 0 2px;background:transparent;color:var(--txt)}
+  .campo input::placeholder{color:var(--mut2)}
+  #colarBox{padding:14px}
+  #colarBox textarea{width:100%;background:var(--s2);color:var(--txt);border:1px solid var(--linha2);border-radius:var(--rs);padding:12px;font:inherit;font-size:14.5px;margin-bottom:10px;resize:vertical;outline:0}
+  #colarBox textarea:focus{border-color:rgba(200,240,60,.5)}
+  .btnPrim{width:100%;min-height:54px;border-radius:14px;background:var(--lime);color:var(--tinta);font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+  .btnPrim:disabled{opacity:.5;pointer-events:none}
+  .btnPrim:active{transform:scale(.985)}
+  #aviso{display:none;padding:13px 14px;border-radius:14px;font-weight:650;font-size:14px;line-height:1.4;border:1px solid transparent}
+  .extra{background:var(--ambarBg);border:1px solid rgba(255,176,32,.28);color:#FFD58A;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.5}
+  .extra b{display:block;margin-bottom:4px;color:#FFE2A8}
+  #extra{display:flex;flex-direction:column;gap:8px}
+  #extra:empty{display:none}
 
-  /* Cartões das paradas */
-  #lista{display:flex;flex-direction:column;gap:10px}
-  .card{background:var(--card);border-radius:var(--raio);padding:14px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 12px rgba(15,23,42,.05);border:1px solid transparent;display:flex;flex-direction:column;gap:10px}
-  .card.atual{border-color:var(--dest);box-shadow:0 0 0 3px rgba(37,99,235,.15),0 6px 16px rgba(15,23,42,.08)}
-  .linhaCard{display:flex;gap:12px;align-items:flex-start}
-  .num{flex:none;width:34px;height:34px;border-radius:50%;background:#E2E8F0;color:var(--txt);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
-  .card.atual .num{background:var(--dest);color:#fff}
-  .card.ok .num{background:var(--suc);color:#fff}
+  /* Instalar */
+  #instalar{display:none;align-items:center;gap:12px;padding:12px 14px;background:var(--s1);border:1px solid var(--linha2);border-radius:var(--r)}
+  #instalar img{width:42px;height:42px;border-radius:11px;flex:none}
+  #instalar .txt{flex:1;font-size:13px;line-height:1.35;color:var(--mut)}
+  #instalar .txt b{display:block;font-size:14.5px;color:var(--txt)}
+  #instalar .btnInst{background:var(--lime);color:var(--tinta);font-weight:800;font-size:13.5px;padding:10px 13px;border-radius:11px}
+  #instalar .fechar{color:var(--mut);font-size:22px;padding:2px 4px}
+
+  /* Cabeçalho da rota */
+  .resumoRota{padding:16px}
+  .resumoRota .l1{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+  .resumoRota .k{font-size:11px;font-weight:800;letter-spacing:.09em;color:var(--mut)}
+  #progNum{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin-top:2px}
+  #progNum small{font-size:14px;color:var(--mut);font-weight:700;letter-spacing:0;margin-left:4px}
+  #progTxt{font-size:12.5px;color:var(--mut);text-align:right;line-height:1.35}
+  .barra{height:8px;background:var(--s3);border-radius:8px;overflow:hidden;margin-top:12px;display:flex}
+  #progBar{height:100%;width:0;background:var(--lime);transition:width .4s}
+  #progFalha{height:100%;width:0;background:var(--verm);transition:width .4s}
+
+  /* Parada atual */
+  #barraRota{display:none;position:relative;overflow:hidden;background:linear-gradient(180deg,#18210F 0%,var(--s1) 46%);border:1px solid rgba(200,240,60,.28);border-radius:22px;padding:18px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+  #barraRota:before{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(200,240,60,.16),transparent 70%);pointer-events:none}
+  #agora .kick{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;letter-spacing:.09em;color:var(--lime)}
+  #agora .kick .ao{width:8px;height:8px;border-radius:50%;background:var(--lime);animation:pisca 1.6s infinite}
+  @keyframes pisca{50%{opacity:.3}}
+  #agora .endG{font-size:23px;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin:8px 0 2px}
+  #agora .sub{font-size:13.5px;color:var(--mut);line-height:1.4}
+  #agora .meta{margin-top:10px}
+  #agora .navs{display:flex;gap:8px;margin-top:12px}
+  #agora .navs a{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:750;text-decoration:none;color:var(--txt);background:var(--s3);border:1px solid var(--linha);padding:8px 12px;border-radius:10px}
+  #agora .navs svg{width:15px;height:15px;fill:currentColor}
+  #agora .pacs{margin-top:12px}
+  .fim{text-align:center;padding:8px 0 4px}
+  .fim .big{font-size:42px}
+  .fim b{display:block;font-size:20px;margin-top:4px}
+  .fim span{color:var(--mut);font-size:14px}
+  .acoesHero{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .linhaNav{display:flex;gap:8px;align-items:stretch}
+  #rotaMaps{display:none;flex:1;min-width:0;align-items:center;justify-content:center;gap:9px;text-decoration:none;background:var(--lime);color:var(--tinta);font-weight:800;font-size:16px;height:56px;border-radius:15px;white-space:nowrap;box-shadow:0 10px 24px rgba(200,240,60,.22)}
+  #rotaMaps svg{width:20px;height:20px;fill:var(--tinta)}
+  #porVez{display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:800;background:var(--s2);border:1px solid var(--linha);border-radius:15px;padding:0 6px}
+  #porVez .grupo{display:flex;gap:2px}
+  #porVez button{padding:5px 9px;font-size:13.5px;font-weight:800;border-radius:8px;color:var(--mut)}
+  #porVez button.sel{background:var(--s3);color:var(--txt)}
+  .linhaFeito{display:flex;gap:8px}
+  #btnEntreguei{display:none;flex:1;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:15px;background:var(--verde);color:#062113;font-weight:800;font-size:16px}
+  #btnFalhaBarra{display:none;flex:none;align-items:center;justify-content:center;gap:6px;height:56px;padding:0 16px;border-radius:15px;background:var(--vermBg);border:1.5px solid rgba(255,90,95,.45);color:#FF8A8E;font-weight:800;font-size:15px}
+  #btnEntreguei:active,#btnFalhaBarra:active,#rotaMaps:active{transform:scale(.98)}
+
+  /* Pacotes */
+  .pacs{display:flex;flex-direction:column;gap:7px}
+  .pacs .titulo{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+  .pacLinha{display:flex;gap:7px}
+  .pac{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:11px 12px;border:1px solid var(--linha2);border-radius:12px;font-size:14px;font-weight:700;background:var(--s2)}
+  .pac .box{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid var(--mut2);display:flex;align-items:center;justify-content:center;color:transparent;font-size:13px;font-weight:900}
+  .pac.ok{background:var(--verdeBg);border-color:rgba(43,217,124,.35);color:var(--mut);text-decoration:line-through}
+  .pac.ok .box{background:var(--verde);border-color:var(--verde);color:#062113}
+  .pac.falhou{background:var(--vermBg);border-color:rgba(255,90,95,.4);color:#FF9A9D}
+  .pac.falhou .box{background:var(--verm);border-color:var(--verm);color:#fff}
+  .pacFalha{flex:none;width:48px;border-radius:12px;border:1px solid rgba(255,90,95,.35);background:transparent;color:var(--verm);font-weight:900;font-size:16px}
+  .pacFalha.on{background:var(--verm);border-color:var(--verm);color:#fff}
+
+  /* Sequência (linha do tempo) */
+  .cabSeq{display:flex;align-items:baseline;justify-content:space-between;margin:10px 2px -2px}
+  .cabSeq .secao{margin:0}
+  .cabSeq span{font-size:12.5px;color:var(--mut);font-weight:700}
+  #lista{display:flex;flex-direction:column}
+  .card{position:relative;display:flex;gap:12px;padding:0 0 12px 0}
+  .card:before{content:"";position:absolute;left:17px;top:38px;bottom:-2px;width:2px;background:var(--s3)}
+  .card:last-child:before{display:none}
+  .card.ok:before{background:rgba(43,217,124,.35)}
+  .card.falha:before{background:rgba(255,90,95,.35)}
+  .num{position:relative;z-index:1;flex:none;width:36px;height:36px;border-radius:50%;background:var(--s2);border:2px solid var(--s3);color:var(--txt);font-weight:800;font-size:13.5px;display:flex;align-items:center;justify-content:center}
+  .card.atual .num{background:var(--lime);border-color:var(--lime);color:var(--tinta);box-shadow:0 0 0 5px rgba(200,240,60,.15)}
+  .card.ok .num{background:var(--verde);border-color:var(--verde);color:#062113}
+  .card.falha .num{background:var(--verm);border-color:var(--verm);color:#fff}
+  .corpo{flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start;background:var(--s1);border:1px solid var(--linha);border-radius:16px;padding:12px 12px 12px 14px}
+  .card.atual .corpo{border-color:rgba(200,240,60,.45);background:#151B12}
   .info{flex:1;min-width:0}
-  .end{font-size:15.5px;font-weight:650;line-height:1.3}
-  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .tag{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:#F1F5F9;color:#334155}
-  .tag.qtd{background:#EEF2FF;color:var(--dest2)}
-  .tag.agora{background:var(--dest);color:#fff}
-  .tag.prio{background:#FEF3C7;color:#92400E}
-  .check{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #CBD5E1;display:flex;align-items:center;justify-content:center;color:transparent;font-size:20px;font-weight:800}
-  .check:active{transform:scale(.94)}
-  .card.ok .check{background:var(--suc);border-color:var(--suc);color:#fff}
-  .alerta{font-size:12.5px;line-height:1.4;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:8px 10px}
-  .nav{display:flex;gap:8px}
-  .nav a{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;font-weight:700;font-size:14px;height:46px;border-radius:12px}
-  .nav a svg{width:18px;height:18px}
-  .nav .maps{background:var(--dest);color:#fff}
-  .nav .maps svg{fill:#fff}
-  .nav .waze{background:#E0F2FE;color:#0369A1}
-  .nav .waze svg{fill:#0369A1}
-  .card.ok{padding:10px 14px;background:#F8FAFC;box-shadow:none;border-color:var(--linha)}
-  .card.ok .end{font-size:14px;font-weight:500;color:var(--suave);text-decoration:line-through;text-decoration-color:#CBD5E1}
-  .card.ok .nav,.card.ok .alerta,.card.ok .obs,.card.ok .meta{display:none}
-  .card.ok .check{width:34px;height:34px;font-size:16px}
-
-  /* Barra fixa de baixo */
-  #barraRota{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -8px 24px rgba(15,23,42,.12);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
-  #barraRota .dentro{max-width:600px;margin:0 auto}
-  #agora{display:none;cursor:pointer;margin-bottom:10px}
-  #agora b{display:block;font-size:10.5px;letter-spacing:.06em;color:var(--dest);font-weight:800;margin-bottom:2px}
-  #agora span{display:block;font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .acoesBarra{display:flex;gap:8px;align-items:center}
-  #rotaMaps{display:none;flex:1;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:linear-gradient(135deg,var(--suc),var(--suc2));color:#fff;font-weight:800;font-size:15px;height:52px;border-radius:14px;box-shadow:0 6px 14px rgba(16,185,129,.3)}
-  #rotaMaps svg{width:20px;height:20px;fill:#fff}
-  #porVez{display:none;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--suave);font-weight:600}
-  #btnEntreguei{display:none;flex:none;align-items:center;justify-content:center;gap:6px;height:52px;padding:0 16px;border-radius:14px;background:var(--prim);color:#fff;font-weight:800;font-size:15px}
-  #btnEntreguei:active,.btnEntregue:active{transform:scale(.97)}
-  .btnEntregue{width:100%;height:50px;border-radius:12px;background:#ECFDF5;border:2px solid var(--suc);color:var(--suc2);font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
-  .pacs{display:flex;flex-direction:column;gap:6px}
-  .pacs .titulo{font-size:12px;font-weight:700;color:var(--suave)}
-  .pac{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--linha);border-radius:10px;font-size:14px;font-weight:600;background:#fff}
-  .pac .box{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid #CBD5E1;display:flex;align-items:center;justify-content:center;color:transparent;font-size:14px;font-weight:900}
-  .pac.ok{background:#F0FDF4;border-color:#BBF7D0;color:var(--suave);text-decoration:line-through}
-  .pac.ok .box{background:var(--suc);border-color:var(--suc);color:#fff}
-  .pacLinha{display:flex;gap:6px}
-  .pacLinha .pac{flex:1}
-  .pacFalha{flex:none;width:46px;border-radius:10px;border:1px solid #FECACA;background:#fff;color:#DC2626;font-weight:900;font-size:16px}
-  .pac.falhou{background:#FEF2F2;border-color:#FECACA;color:#991B1B}
-  .pac.falhou .box{background:#DC2626;border-color:#DC2626;color:#fff}
-  .pacFalha.on{background:#DC2626;border-color:#DC2626;color:#fff}
-  .desfazer{display:none;margin-top:4px;font-size:12.5px;font-weight:700;color:var(--dest);padding:0;text-decoration:underline}
-  .card.ok .desfazer{display:inline-block}
-  @media (max-width:400px){
-    .acoesBarra{gap:6px}
-    #btnEntreguei{padding:0 11px;font-size:14px}
-    #rotaMaps{font-size:13.5px;gap:5px;min-width:0;white-space:nowrap}
-    #rotaMaps svg{width:16px;height:16px}
-    #porVez .grupo button{min-width:28px;padding:0 6px}
-  }
-  .card.ok .btnEntregue,.card.ok .pacs,.card.ok .linhaAcoes{display:none}
-  .linhaAcoes{display:flex;gap:8px}
-  .linhaAcoes .btnEntregue{flex:1}
-  .btnFalha{flex:none;height:50px;padding:0 14px;border-radius:12px;background:#FEF2F2;border:2px solid #FCA5A5;color:#B91C1C;font-weight:800;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:6px}
-  .btnFalha:active{transform:scale(.97)}
-  .card.falha .num,.card.falha .check{background:#DC2626;border-color:#DC2626;color:#fff}
-  .card.falha{background:#FEF2F2;border-color:#FECACA}
-  .motivo{display:none;font-size:12.5px;font-weight:700;color:#B91C1C;margin-top:2px}
+  .end{font-size:15px;font-weight:700;line-height:1.3}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .tag{font-size:11px;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:7px;background:var(--s3);color:#C5CCD8}
+  .tag.qtd{background:rgba(91,155,255,.14);color:#9DC2FF}
+  .tag.agora{background:var(--lime);color:var(--tinta)}
+  .tag.prio{background:var(--ambarBg);color:var(--ambar)}
+  .alerta{font-size:12.5px;line-height:1.45;color:#FFD58A;background:var(--ambarBg);border:1px solid rgba(255,176,32,.25);border-radius:10px;padding:8px 10px;margin-top:8px}
+  .acoesCard{flex:none;display:flex;gap:5px;align-items:center}
+  .mini{width:34px;height:34px;border-radius:11px;background:var(--s2);border:1px solid var(--linha);display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--txt);font-weight:900;font-size:15px}
+  .mini svg{width:17px;height:17px;fill:currentColor}
+  .mini.waze{color:#7FD3FF}
+  .check{width:36px;height:36px;border-radius:50%;border:2px solid var(--mut2);color:transparent;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .check:active{transform:scale(.92)}
+  .btnFalha{width:34px;height:34px;border-radius:11px;border:1px solid rgba(255,90,95,.3);color:var(--verm);font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center}
+  .card.ok .corpo{background:transparent;border-style:dashed;padding:9px 12px}
+  .card.ok .end{font-size:14px;font-weight:600;color:var(--mut);text-decoration:line-through;text-decoration-color:var(--mut2)}
+  .card.ok .meta,.card.ok .alerta,.card.ok .obs,.card.ok .mini,.card.ok .btnFalha,.card.ok .check{display:none}
+  .card.atual .acoesCard{display:none}
+  .motivo{display:none;font-size:12.5px;font-weight:800;color:#FF8A8E;margin-top:3px}
   .card.falha .motivo{display:block}
-  #btnFalhaBarra{display:none;flex:none;width:46px;height:52px;border-radius:14px;background:#FEF2F2;border:2px solid #FCA5A5;color:#B91C1C;font-weight:900;font-size:20px;align-items:center;justify-content:center}
-  .fotoWrap{position:relative;overflow:hidden;border-radius:999px;display:inline-flex}
-  .fotoWrap input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px}
-  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--linha);color:var(--txt);font-size:13px;font-weight:600;padding:9px 14px;border-radius:999px}
-  .pill.destaque{background:#EEF2FF;border-color:#C7D2FE;color:var(--dest2)}
-  #fotosBox{display:none;background:var(--card);border:1px solid #C7D2FE;border-radius:var(--raio);padding:14px;flex-direction:column;gap:10px}
-  #fotosBox .resumo{font-size:15px;font-weight:700}
-  #fotosBox .lidos{font-size:12.5px;color:var(--suave);line-height:1.45;max-height:120px;overflow:auto}
-  #fotosBox .linhaBotoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  #fotosBox .btnPrim{min-height:48px;font-size:15px}
-  #fotosBox .cancelar{font-size:13px;font-weight:700;color:var(--suave);text-decoration:underline}
-  #instalar{display:none;align-items:center;gap:12px;background:var(--card);border:1px solid #C7D2FE;border-radius:var(--raio);padding:12px 14px}
-  #instalar img{width:44px;height:44px;border-radius:11px;flex:none}
-  #instalar .txt{flex:1;font-size:13.5px;line-height:1.35}
-  #instalar .txt b{display:block;font-size:14.5px}
-  #instalar .btnInst{background:var(--dest);color:#fff;font-weight:800;font-size:14px;padding:10px 14px;border-radius:10px}
-  #instalar .fechar{color:var(--suave);font-size:20px;padding:4px 6px}
-  #toast{position:fixed;left:50%;bottom:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:9;background:var(--prim);color:#fff;font-size:14px;font-weight:600;padding:12px 16px;border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.25);max-width:90vw;transition:all .25s}
-  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-  #porVez .grupo{display:flex;background:#F1F5F9;border-radius:10px;padding:3px}
-  #porVez button{padding:6px 10px;font-size:13px;font-weight:800;border-radius:8px;color:var(--suave)}
-  #porVez button.sel{background:#fff;color:var(--txt);box-shadow:0 1px 3px rgba(15,23,42,.15)}
+  .card.falha .corpo{border-color:rgba(255,90,95,.3)}
+  .desfazer{display:none;margin-top:4px;font-size:12.5px;font-weight:750;color:var(--lime);padding:0;text-decoration:underline;text-underline-offset:3px}
+  .card.ok .desfazer{display:inline-block}
 
-  /* Confirmação */
-  #ajudaInst{display:none;position:fixed;inset:0;background:rgba(11,19,36,.6);z-index:20;align-items:flex-end;justify-content:center;padding:16px}
-  #ajudaInst .caixa{background:#fff;border-radius:20px;padding:22px 20px;width:100%;max-width:420px;box-shadow:0 20px 40px rgba(0,0,0,.3);margin-bottom:env(safe-area-inset-bottom)}
-  #ajudaInst h3{font-size:18px;margin:0 0 4px}
-  #ajudaInst ol{margin:12px 0 0;padding-left:22px;font-size:15px;line-height:1.5}
+  /* Vazio */
+  .vazio{text-align:center;padding:38px 20px}
+  .vazio .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;background:var(--s2);border:1px solid var(--linha);display:flex;align-items:center;justify-content:center}
+  .vazio .ic svg{width:30px;height:30px;fill:var(--mut)}
+  .vazio b{display:block;font-size:18px}
+  .vazio p{color:var(--mut);font-size:14px;margin:6px 0 18px;line-height:1.45}
+  .vazio .btnPrim{max-width:280px;margin:0 auto}
+
+  /* Resumo */
+  .anelGrande{display:flex;align-items:center;gap:18px;padding:18px}
+  .anelGrande .t b{display:block;font-size:20px;letter-spacing:-.01em}
+  .anelGrande .t span{color:var(--mut);font-size:13.5px;line-height:1.4}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--s1);border:1px solid var(--linha);border-radius:var(--r);padding:14px}
+  .stat .v{font-size:28px;font-weight:800;letter-spacing:-.03em}
+  .stat .l{font-size:12.5px;color:var(--mut);font-weight:700;margin-top:2px}
+  .stat.verde .v{color:var(--verde)} .stat.verm .v{color:var(--verm)} .stat.lime .v{color:var(--lime)}
+  .devol{padding:4px 14px}
+  .devol .it{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--linha)}
+  .devol .it:last-child{border-bottom:0}
+  .devol .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--vermBg);color:var(--verm);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .devol .e{font-size:14px;font-weight:700;line-height:1.3}
+  .devol .p{font-size:12.5px;color:#FF8A8E;font-weight:700;margin-top:3px}
+  .btnSec{width:100%;min-height:52px;border-radius:14px;background:var(--s2);border:1px solid var(--linha2);color:var(--txt);font-weight:800;font-size:15px}
+
+  /* Abas */
+  #abas{position:fixed;left:0;right:0;bottom:0;z-index:8;background:rgba(15,19,26,.94);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--linha);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+  #abas .dentro{max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+  .aba{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0 5px;font-size:11.5px;font-weight:800;color:var(--mut2);border-radius:12px}
+  .aba svg{width:24px;height:24px;fill:currentColor}
+  .aba.on{color:var(--lime)}
+  .aba.on:after{content:"";position:absolute;top:-7px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--lime)}
+  .aba .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--lime);color:var(--tinta);font-size:10.5px;font-weight:900;display:none;align-items:center;justify-content:center}
+
+  #toast{position:fixed;left:50%;bottom:calc(var(--nav) + 18px + env(safe-area-inset-bottom));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;z-index:9;background:#F2F4F7;color:#0B0E13;font-size:14px;font-weight:750;padding:12px 16px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.5);max-width:92vw;transition:all .25s}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* Janelas */
+  #ajudaInst,#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;align-items:flex-end;justify-content:center;padding:14px}
+  #ajudaInst .caixa,#modal .caixa{background:var(--s1);border:1px solid var(--linha2);border-radius:22px;padding:22px 20px;width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.5);margin-bottom:env(safe-area-inset-bottom)}
+  #ajudaInst h3{font-size:19px;margin:0 0 4px}
+  #ajudaInst ol{margin:12px 0 0;padding-left:22px;font-size:15px;line-height:1.55}
   #ajudaInst ol li{margin-bottom:8px}
-  #ajudaInst .ic{display:inline-block;background:#EEF2FF;border-radius:6px;padding:0 6px;font-weight:800}
-  #ajudaInst .acoes{display:flex;gap:8px;margin-top:16px}
-  #ajudaInst .acoes button{flex:1;font-weight:800;padding:13px;border-radius:12px;font-size:15px}
-  #ajudaInst #aiCopiar{background:var(--dest);color:#fff}
-  #ajudaInst #aiFechar{background:#F1F5F9}
-  #modal{display:none;position:fixed;inset:0;background:rgba(11,19,36,.55);z-index:10;align-items:center;justify-content:center;padding:24px}
-  #modal div.caixa{background:#fff;border-radius:20px;padding:22px;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
-  #modal b{font-size:17px}
-  #modal .acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-  #modal .acoes button{font-weight:700;padding:10px 16px;border-radius:10px}
-  #mCancelar{color:var(--suave)}
-  #mOk{background:#FEE2E2;color:#B91C1C}
+  #ajudaInst .ic{display:inline-block;background:var(--s3);border-radius:6px;padding:0 6px;font-weight:800}
+  #ajudaInst .acoes,#modal .acoes{display:flex;gap:8px;margin-top:18px}
+  #ajudaInst .acoes button,#modal .acoes button{flex:1;font-weight:800;padding:14px;border-radius:13px;font-size:15px}
+  #aiCopiar{background:var(--lime);color:var(--tinta)}
+  #aiFechar,#mCancelar{background:var(--s3)}
+  #modal b{font-size:18px}
+  #mOk{background:var(--verm);color:#fff}
+
+  /* Fotos (desativado, mantido para compatibilidade) */
+  .fotoWrap{position:relative;overflow:hidden;display:inline-flex}
+  .fotoWrap input{position:absolute;inset:0;opacity:0}
+  #fotosBox{display:none}
+
+  @media (max-width:370px){
+    #btnFalhaBarra{padding:0 12px;font-size:14px}
+    #rotaMaps{font-size:15px}
+    .up{gap:12px}
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="topo">
-    <div class="marca"><div class="logo"><svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9 1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></div><div>LogRota<small>Roteirização de entregas</small></div></div>
-    <div class="contador"><b id="progNum">0</b><span>entregas feitas</span></div>
+<header class="appbar"><div class="dentro">
+  <div class="marca">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0B0E13"/><path d="M26 74C26 52 52 80 52 58C52 50 58 46 62 46" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><circle cx="26" cy="74" r="8" fill="#fff"/><path d="M68 61C64 52 53 43 53 30A15 15 0 1 1 83 30C83 43 72 52 68 61Z" fill="#C8F03C"/><circle cx="68" cy="30" r="6" fill="#0B0E13"/></svg>
+    <div class="nome">Log<i>Rota</i></div>
   </div>
-  <div id="gpsInfo"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg><div><b>VOCÊ ESTÁ EM</b><span id="gpsTexto">Pegando sua localização...</span></div></div>
-  <div id="progTxt">Suba o romaneio do dia para iniciar</div>
-  <div class="barra"><div id="progBar"></div></div>
-</header>
+  <div class="status" id="status"><span class="ponto"></span><span id="statusTxt">Online</span></div>
+</div></header>
 
 <main>
+<!-- ============ INÍCIO ============ -->
+<section class="tela" id="telaInicio">
+  <div class="saud"><h1 id="saudacao">Olá, motorista</h1><p id="dataHoje"></p></div>
+  <div id="gpsInfo">
+    <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></div>
+    <div><b>VOCÊ ESTÁ EM</b><div id="gpsTexto">Pegando sua localização...</div></div>
+  </div>
+  <div id="continuar"></div>
   <div id="instalar">
     <img src="icon-192.png" alt="">
     <div class="txt" id="instalarTxt"></div>
     <button class="btnInst" id="instalarBtn" type="button">Instalar</button>
     <button class="fechar" id="instalarFechar" type="button" aria-label="Fechar">×</button>
   </div>
+
+  <div class="secao">Nova rota</div>
   <div class="upwrap" id="btnSubir">
-    <div class="btnPrim"><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg><div>Subir romaneio<small>PDF ou planilha (Excel/CSV)</small></div></div>
+    <div class="up">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg></div>
+      <div><b>Subir romaneio</b><small>PDF ou planilha · Excel ou CSV</small></div>
+    </div>
     <input type="file" id="arquivo" aria-label="Subir romaneio (PDF ou planilha)">
   </div>
   <div class="opcoes">
-    <span class="fotoWrap" style="display:none"><span class="pill destaque">📷 Fotografar romaneio</span>
-      <input type="file" id="fotoInput" accept="image/*" capture="environment" aria-label="Fotografar romaneio"></span>
-    <button class="linkColar" id="abrirColar" type="button">📋 Colar endereços</button>
-    <details class="outroLugar" id="outroLugar"><summary>📍 Sair de outro lugar</summary>
-      <label class="campo"><span>Endereço de partida (opcional)</span>
-        <input id="origem" value="" placeholder="Deixe vazio para sair da sua localização" autocomplete="off"></label>
+    <button class="tile" id="abrirColar" type="button">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span>
+      <span><b>Colar endereços</b><span class="d">Um por linha</span></span>
+    </button>
+    <details class="outroLugar" id="outroLugar">
+      <summary>
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></span>
+        <span><b>Ponto de partida</b><span class="d">Padrão: sua localização</span></span>
+      </summary>
+      <label class="campo"><span>ENDEREÇO DE PARTIDA (OPCIONAL)</span>
+        <input id="origem" value="" placeholder="Deixe vazio para sair de onde você está" autocomplete="off"></label>
     </details>
   </div>
+  <span class="fotoWrap esconde"><input type="file" id="fotoInput" accept="image/*" capture="environment"></span>
   <div id="fotosBox">
-    <div class="resumo" id="fotosResumo"></div>
-    <div class="lidos" id="fotosLidos"></div>
-    <div class="linhaBotoes">
-      <span class="fotoWrap"><span class="pill">📷 + Fotografar outra página</span>
-        <input type="file" id="fotoMais" accept="image/*" capture="environment" aria-label="Fotografar outra página"></span>
-      <button class="cancelar" id="fotosCancelar" type="button">Descartar fotos</button>
-    </div>
-    <button class="btnPrim" id="fotosMontar" type="button">Montar rota</button>
+    <div id="fotosResumo"></div><div id="fotosLidos"></div>
+    <span class="fotoWrap"><input type="file" id="fotoMais" accept="image/*" capture="environment"></span>
+    <button id="fotosCancelar" type="button"></button><button class="btnPrim" id="fotosMontar" type="button">Montar rota</button>
   </div>
-  <div id="colarBox" style="display:none">
+  <div id="colarBox" class="bloco" style="display:none">
     <textarea id="colarTexto" rows="6" placeholder="Um endereço por linha, com número e cidade ou CEP.&#10;Ex.: Rua Costa, 444, Menino Deus, Porto Alegre"></textarea>
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3</p>
+</section>
+
+<!-- ============ ROTA ============ -->
+<section class="tela" id="telaRota">
+  <div class="vazio bloco" id="rotaVazia">
+    <div class="ic"><svg viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg></div>
+    <b>Nenhuma rota ainda</b>
+    <p>Suba o romaneio do dia e o LogRota monta a melhor sequência de entregas.</p>
+    <button class="btnPrim" type="button" data-ir="Inicio">Subir romaneio</button>
+  </div>
+  <div class="resumoRota bloco" id="cabRota">
+    <div class="l1">
+      <div><div class="k">ENTREGAS FEITAS</div><div id="progNum">0</div></div>
+      <div id="progTxt">Suba o romaneio do dia para iniciar</div>
+    </div>
+    <div class="barra"><div id="progBar"></div><div id="progFalha"></div></div>
+  </div>
   <div id="extra"></div>
+  <div id="barraRota">
+    <div id="agora"></div>
+    <div class="acoesHero" id="acoesHero">
+      <div class="linhaNav">
+        <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
+        <div id="porVez">por vez<div class="grupo"><button data-n="4" type="button">4</button><button data-n="9" type="button">9</button></div></div>
+      </div>
+      <div class="linhaFeito">
+        <button id="btnEntreguei" type="button">✓ Entreguei</button>
+        <button id="btnFalhaBarra" type="button" aria-label="Não entregue">✕ Não entregue</button>
+      </div>
+    </div>
+  </div>
+  <div class="cabSeq" id="cabSeq"><div class="secao">Sequência da rota</div><span id="seqInfo"></span></div>
   <div id="lista"></div>
-  <p class="obs rodape">O arquivo é lido no seu celular. Só os endereços vão para o Google Maps. · LogRota v2</p>
+</section>
+
+<!-- ============ RESUMO ============ -->
+<section class="tela" id="telaResumo">
+  <div class="saud"><h1>Resumo do dia</h1><p id="dataResumo"></p></div>
+  <div id="resumoConteudo"></div>
+</section>
 </main>
 
-<div id="barraRota"><div class="dentro">
-  <div id="agora"></div>
-  <div class="acoesBarra">
-    <button id="btnEntreguei" type="button">✓ Entreguei</button>
-    <button id="btnFalhaBarra" type="button" aria-label="Insucesso na entrega" title="Insucesso">✕</button>
-    <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
-    <div id="porVez">por vez<div class="grupo"><button data-n="4">4</button><button data-n="9">9</button></div></div>
-  </div>
-</div></div>
+<nav id="abas"><div class="dentro">
+  <button class="aba" data-aba="Inicio" type="button"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Início</button>
+  <button class="aba" data-aba="Rota" type="button"><svg viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>Rota<span class="badge" id="badgeRota"></span></button>
+  <button class="aba" data-aba="Resumo" type="button"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>Resumo</button>
+</div></nav>
 
 <div id="toast"></div>
-
 
 <div id="ajudaInst"><div class="caixa">
   <h3 id="aiTitulo">Instalar o LogRota</h3>
@@ -258,7 +397,7 @@
 <div id="modal"><div class="caixa">
   <b>Substituir a rota atual?</b>
   <p class="obs" style="font-size:14px;margin:8px 0 0">As entregas já marcadas nesta rota serão apagadas.</p>
-  <div class="acoes"><button id="mCancelar">Cancelar</button><button id="mOk">Substituir</button></div>
+  <div class="acoes"><button id="mCancelar" type="button">Cancelar</button><button id="mOk" type="button">Substituir</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -570,26 +709,62 @@ function tipoArquivo(buffer, nome) {
 }
 
 // ------------------------------------------------ tela
-var CORES = { info: ['#EEF2FF', '#1E3A8A'], carregando: ['#FFFBEB', '#92400E'],
-              sucesso: ['#ECFDF5', '#065F46'], erro: ['#FEF2F2', '#991B1B'] };
+var CORES = { info: ['rgba(91,155,255,.12)', '#B5D0FF', 'rgba(91,155,255,.3)'], carregando: ['rgba(255,176,32,.12)', '#FFD58A', 'rgba(255,176,32,.3)'],
+              sucesso: ['rgba(43,217,124,.12)', '#8CF0BA', 'rgba(43,217,124,.3)'], erro: ['rgba(255,90,95,.12)', '#FF9A9D', 'rgba(255,90,95,.35)'] };
 function aviso(texto, tipo) {
   var a = $('aviso'), c = CORES[tipo || 'info'];
-  a.style.display = 'block'; a.style.background = c[0]; a.style.color = c[1]; a.textContent = texto;
+  a.style.display = 'block'; a.style.background = c[0]; a.style.color = c[1]; a.style.borderColor = c[2]; a.textContent = texto;
+}
+
+var ICON_MAPS = '<svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>';
+var ICON_WAZE = '<svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 6.6 3 11c0 1.6.5 3.1 1.5 4.3-.2 1-.8 1.9-1.6 2.5 1.6.3 3.2-.2 4.4-1.2 1.4.6 3 .9 4.7.9 5 0 9-3.6 9-8s-4-6.5-9-6.5zm-3 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-3 4c-1.6 0-2.9-.8-3.4-2h6.8c-.5 1.2-1.8 2-3.4 2z"/></svg>';
+function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=driving'; }
+function linkWaze(p) { return 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes'; }
+function tagsDe(p, comAgora) {
+  var tags = '';
+  if (comAgora) tags += '<span class="tag agora">AGORA</span>';
+  if (p.prioridade && p.prioridade < 50) tags += '<span class="tag prio">⚡ Prioridade' + (p.prioridade_txt ? ' · ' + esc(p.prioridade_txt) : '') + '</span>';
+  if (p.entregas > 1) tags += '<span class="tag qtd">' + p.entregas + ' pacotes</span>';
+  if (p.codigos && p.codigos.length && (p.entregas || 1) === 1) tags += '<span class="tag">Pedido ' + p.codigos.map(esc).join(', ') + '</span>';
+  return tags;
+}
+function alertaDe(p) {
+  if (!p.precisao_baixa) return '';
+  return '<div class="alerta">⚠ ' + (p.bairro_diferente ? 'O Google achou este endereço em outro bairro — confira antes de ir.'
+                                                     : 'Localização aproximada — confira o número no local.') +
+    (p.endereco_google ? '<br>No mapa: ' + esc(p.endereco_google) : '') + '</div>';
+}
+function anel(pct, tam, cor) {
+  var r = tam / 2 - 6, c = 2 * Math.PI * r;
+  return '<svg class="anel" width="' + tam + '" height="' + tam + '" viewBox="0 0 ' + tam + ' ' + tam + '">' +
+    '<circle cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke="#232B38" stroke-width="7"/>' +
+    '<circle cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke="' + (cor || '#C8F03C') + '" stroke-width="7" stroke-linecap="round" ' +
+    'stroke-dasharray="' + (c * pct).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + tam / 2 + ' ' + tam / 2 + ')"/>' +
+    '<text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="#F2F4F7" font-family="Manrope,system-ui,sans-serif" font-weight="800" font-size="' + Math.round(tam / 4.6) + '">' + Math.round(pct * 100) + '%</text></svg>';
 }
 
 function desenhar() {
   var total = estado.paradas.length;
   var feitas = estado.paradas.filter(function (p) { return p.entregue; }).length;
   var falhas = estado.paradas.filter(function (p) { return p.entregue && p.insucesso; }).length;
-  var entregasTotal = 0, entregasFeitas = 0;
-  estado.paradas.forEach(function (p) { entregasTotal += p.entregas || 1; entregasFeitas += pacotesFeitos(p); });
-  $('progNum').textContent = total ? entregasFeitas + '/' + entregasTotal : '0';
-  $('progTxt').textContent = total ? feitas + ' de ' + total + ' paradas concluídas' + (falhas ? ' · ' + falhas + ' insucesso' + (falhas > 1 ? 's' : '') : '')
-                                   : 'Suba o romaneio do dia para iniciar';
-  $('progBar').style.width = total ? (100 * feitas / total) + '%' : '0';
+  var entregasTotal = 0, entregasFeitas = 0, pacFalhas = 0;
+  estado.paradas.forEach(function (p) {
+    entregasTotal += p.entregas || 1; entregasFeitas += pacotesFeitos(p);
+    if (p.entregue && p.insucesso) pacFalhas += pacotesNaoEntregues(p).length;
+  });
+  var pend = total - feitas;
+  $('progNum').innerHTML = total ? entregasFeitas + '<small>/ ' + entregasTotal + '</small>' : '0';
+  $('progTxt').innerHTML = total ? feitas + ' de ' + total + ' paradas' + (falhas ? '<br><span style="color:#FF8A8E">' + pacFalhas + ' não entregue' + (pacFalhas > 1 ? 's' : '') + '</span>' : '') : '';
+  $('progBar').style.width = total ? (100 * (feitas - falhas) / total) + '%' : '0';
+  $('progFalha').style.width = total ? (100 * falhas / total) + '%' : '0';
+  $('badgeRota').style.display = pend > 0 ? 'flex' : 'none';
+  $('badgeRota').textContent = pend;
+  $('rotaVazia').style.display = total ? 'none' : 'block';
+  $('cabRota').style.display = total ? 'block' : 'none';
+  $('cabSeq').style.display = total ? 'flex' : 'none';
 
   var extra = '';
-  (estado.avisos || []).forEach(function (a) { extra += '<p class="obs">⚠ ' + esc(a) + '</p>'; });
+  (estado.avisos || []).forEach(function (a) { extra += '<div class="extra">⚠ ' + esc(a) + '</div>'; });
   if (estado.nao_localizados && estado.nao_localizados.length) {
     extra += '<div class="extra"><b>' + estado.nao_localizados.length +
       ' endereço(s) não localizado(s) no mapa — confira no romaneio:</b>' +
@@ -597,65 +772,125 @@ function desenhar() {
   }
   $('extra').innerHTML = extra;
 
-  // Entrega atual = primeira parada ainda não marcada
+  // Parada atual = primeira ainda não concluída
   var atual = -1;
   for (var k = 0; k < estado.paradas.length; k++) if (!estado.paradas[k].entregue) { atual = k; break; }
-  var agora = $('agora');
   $('barraRota').style.display = total ? 'block' : 'none';
   $('btnEntreguei').style.display = atual >= 0 ? 'flex' : 'none';
   $('btnEntreguei').dataset.i = atual;
   $('btnFalhaBarra').style.display = atual >= 0 ? 'flex' : 'none';
   $('btnFalhaBarra').dataset.i = atual;
+  $('acoesHero').style.display = atual >= 0 ? 'flex' : 'none';
   montarRotaMaps(atual);
-  if (!total) agora.style.display = 'none';
-  else if (atual < 0) { agora.style.display = 'block'; agora.innerHTML = '<b>ROTA DO DIA</b><span>Todas as entregas concluídas ✓</span>'; }
-  else {
-    agora.style.display = 'block';
-    agora.innerHTML = '<b>PRÓXIMA ENTREGA · PARADA ' + (atual + 1) + '</b><span>' + esc(estado.paradas[atual].endereco) + '</span>';
-    agora.dataset.i = atual;
-  }
 
-  var ICON_MAPS = '<svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>';
-  var ICON_WAZE = '<svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 6.6 3 11c0 1.6.5 3.1 1.5 4.3-.2 1-.8 1.9-1.6 2.5 1.6.3 3.2-.2 4.4-1.2 1.4.6 3 .9 4.7.9 5 0 9-3.6 9-8s-4-6.5-9-6.5zm-3 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-3 4c-1.6 0-2.9-.8-3.4-2h6.8c-.5 1.2-1.8 2-3.4 2z"/></svg>';
-  $('lista').innerHTML = estado.paradas.map(function (p, i) {
-    var maps = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=driving';
-    var waze = 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes';
+  var agora = $('agora');
+  if (!total) agora.innerHTML = '';
+  else if (atual < 0) {
+    agora.innerHTML = '<div class="fim"><div class="big">🏁</div><b>Rota concluída</b><span>' + (feitas - falhas) + ' parada' + (feitas - falhas === 1 ? '' : 's') + ' entregue' + (feitas - falhas === 1 ? '' : 's') +
+      (falhas ? ' · ' + pacFalhas + ' pacote' + (pacFalhas > 1 ? 's' : '') + ' para devolver' : '') + '</span>' +
+      '<div style="margin-top:16px"><button class="btnPrim" type="button" data-ir="Resumo">Ver resumo do dia</button></div></div>';
+  } else {
+    var p = estado.paradas[atual];
     var outros = p.itens.filter(function (t) { return t !== p.endereco; });
-    var tags = '';
-    if (i === atual) tags += '<span class="tag agora">AGORA</span>';
-    if (p.prioridade && p.prioridade < 50) tags += '<span class="tag prio">⚡ Prioridade' + (p.prioridade_txt ? ' · ' + esc(p.prioridade_txt) : '') + '</span>';
-    if (p.entregas > 1) tags += '<span class="tag qtd">' + p.entregas + ' entregas</span>';
-    if (p.codigos && p.codigos.length && (p.entregas || 1) === 1) tags += '<span class="tag">Pedido ' + p.codigos.map(esc).join(', ') + '</span>';
-    var rotulos = rotulosPacotes(p), feitos = feitosDe(p), nFeitos = pacotesFeitos(p);
-    var blocoPacotes = '';
+    var sub = [];
+    if (p.endereco_google && p.endereco_google !== p.endereco) sub.push(esc(p.endereco_google));
+    if (outros.length) sub.push(outros.map(esc).join('<br>'));
+    var rotulos = rotulosPacotes(p), feitos = feitosDe(p), fal = falhasDe(p);
+    var pacs = '';
     if (rotulos.length > 1) {
-      blocoPacotes = '<div class="pacs"><div class="titulo">Pacotes desta parada: ' + nFeitos + ' de ' + rotulos.length + ' entregues</div>' +
+      pacs = '<div class="pacs"><div class="titulo">Pacotes · ' + pacotesFeitos(p) + ' de ' + rotulos.length + ' entregues</div>' +
         rotulos.map(function (r, k) {
-          var fk = falhasDe(p)[k];
-          return '<div class="pacLinha"><button class="pac' + (feitos[k] ? ' ok' : '') + (fk ? ' falhou' : '') + '" data-i="' + i + '" data-k="' + k + '"><span class="box">' + (fk ? '✕' : '✓') + '</span>' + esc(r) + (fk ? ' · não entregue' : '') + '</button>' +
-            '<button class="pacFalha' + (fk ? ' on' : '') + '" data-i="' + i + '" data-k="' + k + '" aria-label="Não entregue">✕</button></div>';
+          return '<div class="pacLinha"><button class="pac' + (feitos[k] ? ' ok' : '') + (fal[k] ? ' falhou' : '') + '" data-i="' + atual + '" data-k="' + k + '" type="button"><span class="box">' + (fal[k] ? '✕' : '✓') + '</span>' + esc(r) + (fal[k] ? ' · não entregue' : '') + '</button>' +
+            '<button class="pacFalha' + (fal[k] ? ' on' : '') + '" data-i="' + atual + '" data-k="' + k + '" type="button" aria-label="Não entregue">✕</button></div>';
         }).join('') + '</div>';
     }
-    var botaoEntregue = '<button class="btnEntregue" data-i="' + i + '">✓ ' +
-      (rotulos.length > 1 ? 'Todos os ' + rotulos.length + ' pacotes entregues' : 'Pacote entregue') + '</button>';
+    agora.innerHTML = '<div class="kick"><span class="ao"></span>PARADA ' + (atual + 1) + ' DE ' + total + '</div>' +
+      '<div class="endG">' + esc(p.endereco) + '</div>' +
+      (sub.length ? '<div class="sub">' + sub.join('<br>') + '</div>' : '') +
+      (tagsDe(p, false) ? '<div class="meta">' + tagsDe(p, false) + '</div>' : '') +
+      alertaDe(p) + pacs +
+      '<div class="navs"><a href="' + linkMaps(p) + '" target="_blank" rel="noopener">' + ICON_MAPS + 'Só esta no Maps</a>' +
+      '<a href="' + linkWaze(p) + '" target="_blank" rel="noopener">' + ICON_WAZE + 'Waze</a></div>';
+  }
+  $('seqInfo').textContent = total ? pend + ' restante' + (pend === 1 ? '' : 's') : '';
+
+  $('lista').innerHTML = estado.paradas.map(function (p, i) {
     var falhou = p.entregue && p.insucesso;
     return '<div class="card' + (p.entregue ? ' ok' : '') + (falhou ? ' falha' : '') + (i === atual ? ' atual' : '') + '" id="parada' + i + '">' +
-      '<div class="linhaCard"><div class="num">' + (falhou ? '✕' : p.entregue ? '✓' : (i + 1)) + '</div>' +
-        '<div class="info"><div class="end">' + esc(p.endereco) + '</div>' +
-          (falhou ? '<div class="motivo">✕ Não entregue: ' + esc(pacotesNaoEntregues(p).join(', ') || 'pacote') + '</div>' : '') +
-          '<button class="desfazer" data-i="' + i + '">' + (falhou ? 'Desfazer insucesso' : 'Desfazer entrega') + '</button>' +
-          (tags ? '<div class="meta">' + tags + '</div>' : '') + '</div>' +
-        '<button class="check" data-i="' + i + '" aria-label="Marcar como entregue">' + (falhou ? '✕' : '✓') + '</button></div>' +
-      (outros.length ? '<div class="obs">' + outros.map(esc).join('<br>') + '</div>' : '') +
-      (p.precisao_baixa ? '<div class="alerta">⚠ ' + (p.bairro_diferente
-          ? 'O Google achou este endereço em outro bairro — confira antes de ir.'
-          : 'Localização aproximada — confira o número no local.') +
-        (p.endereco_google ? '<br>No mapa: ' + esc(p.endereco_google) : '') + '</div>' : '') +
-      '<div class="nav"><a class="maps" href="' + maps + '" target="_blank" rel="noopener">' + ICON_MAPS + 'Google Maps</a>' +
-      '<a class="waze" href="' + waze + '" target="_blank" rel="noopener">' + ICON_WAZE + 'Waze</a></div>' +
-      blocoPacotes + '<div class="linhaAcoes">' + botaoEntregue + '<button class="btnFalha" data-i="' + i + '">✕ Insucesso</button></div></div>';
+      '<div class="num">' + (falhou ? '✕' : p.entregue ? '✓' : (i + 1)) + '</div>' +
+      '<div class="corpo"><div class="info"><div class="end">' + esc(p.endereco) + '</div>' +
+        (falhou ? '<div class="motivo">Não entregue: ' + esc(pacotesNaoEntregues(p).join(', ') || 'pacote') + '</div>' : '') +
+        '<button class="desfazer" data-i="' + i + '" type="button">' + (falhou ? 'Desfazer não entregue' : 'Desfazer entrega') + '</button>' +
+        ((tagsDe(p, i === atual)) ? '<div class="meta">' + tagsDe(p, i === atual) + '</div>' : '') +
+        (i === atual ? '' : alertaDe(p)) + '</div>' +
+      '<div class="acoesCard">' +
+        '<a class="mini" href="' + linkMaps(p) + '" target="_blank" rel="noopener" aria-label="Google Maps">' + ICON_MAPS + '</a>' +
+        '<button class="btnFalha" data-i="' + i + '" type="button" aria-label="Não entregue">✕</button>' +
+        '<button class="check" data-i="' + i + '" type="button" aria-label="Marcar como entregue">✓</button>' +
+      '</div></div></div>';
   }).join('');
+
+  desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pacFalhas);
+  desenharInicio(total, feitas, pend);
 }
+
+function desenharResumo(total, feitas, falhas, entregasTotal, entregasFeitas, pacFalhas) {
+  if (!total) {
+    $('resumoConteudo').innerHTML = '<div class="vazio bloco"><div class="ic"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg></div>' +
+      '<b>Sem entregas hoje</b><p>Quando você montar a rota, o resumo do dia aparece aqui.</p><button class="btnPrim" type="button" data-ir="Inicio">Subir romaneio</button></div>';
+    return;
+  }
+  var pend = total - feitas, pctParadas = feitas / total;
+  var h = '<div class="bloco anelGrande">' + anel(pctParadas, 96) + '<div class="t"><b>' + (pend ? pend + ' parada' + (pend > 1 ? 's' : '') + ' pela frente' : 'Rota concluída 🏁') + '</b>' +
+    '<span>' + feitas + ' de ' + total + ' paradas concluídas</span></div></div>' +
+    '<div class="stats">' +
+      '<div class="stat verde"><div class="v">' + entregasFeitas + '</div><div class="l">Pacotes entregues</div></div>' +
+      '<div class="stat verm"><div class="v">' + pacFalhas + '</div><div class="l">Não entregues</div></div>' +
+      '<div class="stat lime"><div class="v">' + (entregasTotal - entregasFeitas - pacFalhas) + '</div><div class="l">Pacotes pendentes</div></div>' +
+      '<div class="stat"><div class="v">' + total + '</div><div class="l">Paradas na rota</div></div>' +
+    '</div>';
+  var devol = [];
+  estado.paradas.forEach(function (p, i) {
+    if (p.entregue && p.insucesso) devol.push('<div class="it"><div class="n">' + (i + 1) + '</div><div><div class="e">' + esc(p.endereco) + '</div><div class="p">✕ ' + esc(pacotesNaoEntregues(p).join(', ') || 'Pacote') + '</div></div></div>');
+  });
+  if (devol.length) h += '<div class="secao">Para devolver na base</div><div class="bloco devol">' + devol.join('') + '</div>';
+  h += '<button class="btnSec" type="button" data-ir="Inicio" style="margin-top:4px">Montar nova rota</button>';
+  $('resumoConteudo').innerHTML = h;
+}
+
+function desenharInicio(total, feitas, pend) {
+  var c = $('continuar');
+  if (!total) { c.style.display = 'none'; return; }
+  c.style.display = 'flex';
+  c.innerHTML = anel(feitas / total, 52) + '<div class="t"><b>' + (pend ? 'Rota em andamento' : 'Rota de hoje concluída') + '</b><span>' + feitas + ' de ' + total + ' paradas · ' + pend + ' restante' + (pend === 1 ? '' : 's') + '</span></div>' +
+    '<span class="seta">' + (pend ? 'Continuar' : 'Ver') + ' →</span>';
+}
+
+// ------------------------------------------------ abas
+var abaAtual = 'Inicio';
+function irPara(nome, semRolar) {
+  if (!$('tela' + nome)) return;
+  abaAtual = nome;
+  ['Inicio', 'Rota', 'Resumo'].forEach(function (n) { $('tela' + n).classList.toggle('on', n === nome); });
+  [].forEach.call(document.querySelectorAll('.aba'), function (b) { b.classList.toggle('on', b.dataset.aba === nome); });
+  try { sessionStorage.setItem('logrota.aba', nome); } catch (e) {}
+  if (!semRolar) window.scrollTo(0, 0);
+}
+$('abas').addEventListener('click', function (ev) { var b = ev.target.closest('.aba'); if (b) irPara(b.dataset.aba); });
+document.addEventListener('click', function (ev) { var b = ev.target.closest('[data-ir]'); if (b) { ev.preventDefault(); irPara(b.dataset.ir); } });
+$('continuar').addEventListener('click', function () { irPara('Rota'); });
+function focoParadaAtual() { if (abaAtual === 'Rota') window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+// Cabeçalho: saudação, data e conexão
+(function () {
+  var h = new Date().getHours();
+  $('saudacao').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', motorista';
+  var d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  d = d.charAt(0).toUpperCase() + d.slice(1);
+  $('dataHoje').textContent = d; $('dataResumo').textContent = d;
+  function rede() { var on = navigator.onLine !== false; $('status').classList.toggle('off', !on); $('statusTxt').textContent = on ? 'Online' : 'Sem internet'; }
+  window.addEventListener('online', rede); window.addEventListener('offline', rede); rede();
+})();
 
 // Manda a localização atual + as próximas paradas juntas para o Google Maps.
 // Links de rota aceitam até 3 paradas intermediárias no celular (9 no computador).
@@ -689,8 +924,8 @@ function montarRotaMaps(atual) {
   botao.href = url;
   var curto = window.innerWidth <= 400;
   botao.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' + (proximas.length > 1
-    ? (curto ? 'Navegar · ' + proximas.length : 'Navegar (' + proximas.length + ' paradas)')
-    : (curto ? 'Navegar' : 'Navegar (última)'));
+    ? 'Navegar · ' + proximas.length + ' paradas'
+    : 'Navegar até a última');
   botao.style.display = 'flex';
 }
 
@@ -747,10 +982,7 @@ function marcarParada(i, valor) {
     var prox = proximaPendente();
     toast(prox < 0 ? '✓ Parada ' + (i + 1) + ' entregue. Rota concluída!'
                    : '✓ Parada ' + (i + 1) + ' entregue · próxima: parada ' + (prox + 1));
-    if (prox >= 0) setTimeout(function () {
-      var c = $('parada' + prox);
-      if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 150);
+    focoParadaAtual();
   } else {
     toast('Parada ' + (i + 1) + ' voltou para pendente.');
   }
@@ -759,7 +991,7 @@ function marcarParada(i, valor) {
 function irParaProxima(msg) {
   var prox = proximaPendente();
   toast(prox < 0 ? msg + '. Rota concluída!' : msg + ' · próxima: parada ' + (prox + 1));
-  if (prox >= 0) setTimeout(function () { var c = $('parada' + prox); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+  focoParadaAtual();
 }
 // Parada termina quando cada pacote foi entregue ou marcado como não entregue
 function conferirParada(i, msgParcial) {
@@ -797,7 +1029,7 @@ function insucessoParada(i) {
   conferirParada(i, '');
 }
 
-$('lista').addEventListener('click', function (ev) {
+function cliqueParada(ev) {
   var b = ev.target.closest('.check, .btnEntregue, .btnFalha, .desfazer, .pacFalha, .pac');
   if (!b) return;
   var i = +b.dataset.i, p = estado.paradas[i];
@@ -807,7 +1039,9 @@ $('lista').addEventListener('click', function (ev) {
   else if (b.classList.contains('btnEntregue')) marcarParada(i, true);
   else if (b.classList.contains('btnFalha')) insucessoParada(i);
   else marcarParada(i, !p.entregue);  // círculo do canto
-});
+}
+$('lista').addEventListener('click', cliqueParada);
+$('agora').addEventListener('click', cliqueParada);
 
 $('btnFalhaBarra').addEventListener('click', function () { var i = +this.dataset.i; if (i >= 0) insucessoParada(i); });
 $('btnEntreguei').addEventListener('click', function () {
@@ -842,7 +1076,7 @@ function pegarGps() {
   return new Promise(function (ok, falha) {
     if (!navigator.geolocation) { falha(new Error('SEM_GPS')); return; }
     navigator.geolocation.getCurrentPosition(
-      function (pos) { gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, quando: Date.now() }; ok(gps); },
+      function (pos) { gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, quando: Date.now() }; ok(gps); if (vigia === null) setTimeout(localizar, 0); },
       function () { falha(new Error('SEM_GPS')); },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   });
@@ -878,16 +1112,33 @@ function localizar() {
     primeira = false;
   }, semLocalizacao, { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 });
 }
-function semLocalizacao() {
+function semLocalizacao(err) {
   if (gps) return;  // já tinha uma posição: mantém o último endereço
   $('gpsInfo').className = 'erro';
-  $('gpsTexto').textContent = 'Não consegui sua localização. Permita o acesso à localização no navegador e toque aqui.';
+  if (err && err.code === 1) {
+    try { localStorage.setItem('logrota.gps', 'negado'); } catch (e) {}
+    $('gpsTexto').textContent = ehIOSGps
+      ? 'Localização bloqueada. No Safari toque em aA › Ajustes do Site › Localização › Permitir. Depois toque aqui.'
+      : 'Localização bloqueada. Toque no cadeado ao lado do endereço do site › Permissões › Localização › Permitir. Depois toque aqui.';
+  } else {
+    $('gpsTexto').textContent = 'Não consegui sua localização. Confira se o GPS está ligado e toque aqui.';
+  }
 }
-$('gpsInfo').addEventListener('click', function () { ultimaBusca = null; localizar(); });
-$('agora').addEventListener('click', function () {
-  var c = $('parada' + this.dataset.i);
-  if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
+var ehIOSGps = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+// Só liga o GPS sozinho quando a permissão já está dada; senão espera o toque (evita o aviso do Safari toda vez que abre)
+function iniciarLocalizacao() {
+  function pedirToque() {
+    $('gpsInfo').className = '';
+    $('gpsTexto').innerHTML = 'Toque aqui para mostrar onde você está' +
+      (ehIOSGps ? '<span style="display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:3px">Para o iPhone não perguntar toda vez: Safari › aA › Ajustes do Site › Localização › Permitir</span>' : '');
+  }
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'geolocation' }).then(function (r) {
+      if (r.state === 'granted') localizar(); else pedirToque();
+    }, pedirToque);
+  } else pedirToque();
+}
+$('gpsInfo').addEventListener('click', function () { ultimaBusca = null; try { localStorage.removeItem('logrota.gps'); } catch (e) {} localizar(); });
 
 // Lê o PDF escolhido (com alternativa para celulares mais antigos)
 function lerArquivo(f) {
@@ -935,7 +1186,7 @@ function processar(obterLido) {
         aviso(t, 'sucesso');
         ocupado(false);
         $('colarBox').style.display = 'none';
-        window.scrollTo(0, 0);
+        irPara('Rota');
       })
       .withFailureHandler(function (e) {
         aviso((e && e.message) || 'Erro ao calcular a rota.', 'erro');
@@ -1101,7 +1352,13 @@ var confirmarTrocaColar = false;
 carregar();
 if (estado.origem) { $('origem').value = estado.origem; $('outroLugar').open = true; }
 desenhar();
-localizar();
+iniciarLocalizacao();
+(function () {
+  var aba = null;
+  try { aba = sessionStorage.getItem('logrota.aba'); } catch (e) {}
+  if (!aba) aba = estado.paradas.some(function (p) { return !p.entregue; }) ? 'Rota' : 'Inicio';
+  irPara(aba, true);
+})();
 
 // ------------------------------------------------ aplicativo: instalação e funcionamento offline
 if ('serviceWorker' in navigator) {
