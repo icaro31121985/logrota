@@ -395,7 +395,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.7</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.8</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -777,7 +777,7 @@ function aviso(texto, tipo) {
 
 var ICON_MAPS = '<svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>';
 var ICON_WAZE = '<svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 6.6 3 11c0 1.6.5 3.1 1.5 4.3-.2 1-.8 1.9-1.6 2.5 1.6.3 3.2-.2 4.4-1.2 1.4.6 3 .9 4.7.9 5 0 9-3.6 9-8s-4-6.5-9-6.5zm-3 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-3 4c-1.6 0-2.9-.8-3.4-2h6.8c-.5 1.2-1.8 2-3.4 2z"/></svg>';
-function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=driving'; }
+function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=driving&dir_action=navigate'; }
 function linkWaze(p) { return 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes'; }
 function tagsDe(p, comAgora) {
   var tags = '';
@@ -1057,7 +1057,7 @@ function montarRotaMaps(atual) {
   if (atual < 0) { botao.style.display = 'none'; return; }
   var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, NO_CELULAR ? porVez : 10);
   var ultima = proximas[proximas.length - 1];
-  var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(destinoMaps(ultima));
+  var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + encodeURIComponent(destinoMaps(ultima));
   if (proximas.length > 1) {
     url += '&waypoints=' + proximas.slice(0, -1).map(function (p) { return encodeURIComponent(destinoMaps(p)); }).join('%7C');
   }
