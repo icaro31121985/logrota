@@ -163,6 +163,9 @@
   #porVez .grupo{display:flex;gap:2px}
   #porVez button{padding:5px 9px;font-size:13.5px;font-weight:800;border-radius:8px;color:var(--mut)}
   #porVez button.sel{background:var(--s3);color:var(--txt)}
+  .veiculo{display:flex;background:var(--s2);border:1px solid var(--linha);border-radius:12px;padding:3px;gap:3px}
+  .veiculo button{flex:1;padding:8px 0;border-radius:9px;font-size:14px;font-weight:800;color:var(--mut)}
+  .veiculo button.sel{background:var(--s1);color:var(--txt);box-shadow:0 1px 3px rgba(24,24,27,.15)}
   .linhaFeito{display:flex;gap:8px}
   #btnEntreguei{display:none;flex:1;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:15px;background:var(--verde);color:#fff;font-weight:800;font-size:16px}
   #btnFalhaBarra{display:none;flex:none;align-items:center;justify-content:center;gap:6px;height:56px;padding:0 16px;border-radius:15px;background:var(--vermBg);border:1.5px solid rgba(220,38,38,.45);color:#B91C1C;font-weight:800;font-size:15px}
@@ -395,7 +398,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v3.9</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.0</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -418,6 +421,7 @@
   <div id="barraRota">
     <div id="agora"></div>
     <div class="acoesHero" id="acoesHero">
+      <div class="veiculo" id="veiculo"><button type="button" data-v="carro">🚗 Carro</button><button type="button" data-v="moto">🏍 Moto</button></div>
       <div class="linhaNav">
         <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
         <div id="porVez">por vez<div class="grupo"><button data-n="4" type="button">4</button><button data-n="9" type="button">9</button></div></div>
@@ -777,7 +781,7 @@ function aviso(texto, tipo) {
 
 var ICON_MAPS = '<svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>';
 var ICON_WAZE = '<svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 6.6 3 11c0 1.6.5 3.1 1.5 4.3-.2 1-.8 1.9-1.6 2.5 1.6.3 3.2-.2 4.4-1.2 1.4.6 3 .9 4.7.9 5 0 9-3.6 9-8s-4-6.5-9-6.5zm-3 7a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-3 4c-1.6 0-2.9-.8-3.4-2h6.8c-.5 1.2-1.8 2-3.4 2z"/></svg>';
-function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=driving&dir_action=navigate'; }
+function linkMaps(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destinoMaps(p)) + '&travelmode=' + modoMaps() + '&dir_action=navigate'; }
 function linkWaze(p) { return 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes'; }
 function tagsDe(p, comAgora) {
   var tags = '';
@@ -1036,6 +1040,9 @@ function focoParadaAtual() { if (abaAtual === 'Rota') window.scrollTo({ top: 0, 
 // Links de rota aceitam até 3 paradas intermediárias no celular (9 no computador).
 var NO_CELULAR = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 // No celular o Google garante 4 paradas por link; o app Maps pode aceitar até 9 (o entregador escolhe)
+var veiculo = 'carro';
+try { veiculo = localStorage.getItem('logrota.veiculo') || 'carro'; } catch (e) {}
+function modoMaps() { return veiculo === 'moto' ? 'two-wheeler' : 'driving'; }
 var porVez = 4;
 try { porVez = Number(localStorage.getItem('logrota.porvez')) || 4; } catch (e) {}
 function marcarPorVez() {
@@ -1052,12 +1059,14 @@ $('porVez').addEventListener('click', function (ev) {
 function destinoMaps(p) { return (isFinite(p.lat) && isFinite(p.lng)) ? (Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6)) : (p.endereco_google || p.endereco); }
 function montarRotaMaps(atual) {
   var botao = $('rotaMaps');
-  $('porVez').style.display = (NO_CELULAR && atual >= 0) ? 'flex' : 'none';
+  // Moto: o Google Maps não aceita várias paradas no modo moto, então vai uma parada por vez
+  $('porVez').style.display = (NO_CELULAR && atual >= 0 && veiculo !== 'moto') ? 'flex' : 'none';
+  [].forEach.call(document.querySelectorAll('#veiculo button'), function (b) { b.classList.toggle('sel', b.dataset.v === veiculo); });
   marcarPorVez();
   if (atual < 0) { botao.style.display = 'none'; return; }
-  var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, NO_CELULAR ? porVez : 10);
+  var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, veiculo === 'moto' ? 1 : (NO_CELULAR ? porVez : 10));
   var ultima = proximas[proximas.length - 1];
-  var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + encodeURIComponent(destinoMaps(ultima));
+  var url = 'https://www.google.com/maps/dir/?api=1&travelmode=' + modoMaps() + '&dir_action=navigate&destination=' + encodeURIComponent(destinoMaps(ultima));
   if (proximas.length > 1) {
     url += '&waypoints=' + proximas.slice(0, -1).map(function (p) { return encodeURIComponent(destinoMaps(p)); }).join('%7C');
   }
@@ -1065,9 +1074,17 @@ function montarRotaMaps(atual) {
   var curto = window.innerWidth <= 400;
   botao.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' + (proximas.length > 1
     ? 'Navegar · ' + proximas.length + ' paradas'
-    : 'Navegar até a última');
+    : (veiculo === 'moto' ? 'Navegar até a parada ' + (estado.paradas.indexOf(ultima) + 1) : 'Navegar até a última'));
   botao.style.display = 'flex';
 }
+
+$('veiculo').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  veiculo = b.dataset.v;
+  try { localStorage.setItem('logrota.veiculo', veiculo); } catch (e) {}
+  desenhar();
+  toast(veiculo === 'moto' ? '🏍 Moto: o Maps abre uma parada por vez' : '🚗 Carro: o Maps abre várias paradas');
+});
 
 // ------------------------------------------------ entregas (por parada e por pacote)
 function rotulosPacotes(p) {
