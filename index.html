@@ -144,6 +144,16 @@
   #porVez button.sel{background:#fff;color:var(--txt);box-shadow:0 1px 3px rgba(15,23,42,.15)}
 
   /* Confirmação */
+  #ajudaInst{display:none;position:fixed;inset:0;background:rgba(11,19,36,.6);z-index:20;align-items:flex-end;justify-content:center;padding:16px}
+  #ajudaInst .caixa{background:#fff;border-radius:20px;padding:22px 20px;width:100%;max-width:420px;box-shadow:0 20px 40px rgba(0,0,0,.3);margin-bottom:env(safe-area-inset-bottom)}
+  #ajudaInst h3{font-size:18px;margin:0 0 4px}
+  #ajudaInst ol{margin:12px 0 0;padding-left:22px;font-size:15px;line-height:1.5}
+  #ajudaInst ol li{margin-bottom:8px}
+  #ajudaInst .ic{display:inline-block;background:#EEF2FF;border-radius:6px;padding:0 6px;font-weight:800}
+  #ajudaInst .acoes{display:flex;gap:8px;margin-top:16px}
+  #ajudaInst .acoes button{flex:1;font-weight:800;padding:13px;border-radius:12px;font-size:15px}
+  #ajudaInst #aiCopiar{background:var(--dest);color:#fff}
+  #ajudaInst #aiFechar{background:#F1F5F9}
   #modal{display:none;position:fixed;inset:0;background:rgba(11,19,36,.55);z-index:10;align-items:center;justify-content:center;padding:24px}
   #modal div.caixa{background:#fff;border-radius:20px;padding:22px;max-width:340px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
   #modal b{font-size:17px}
@@ -176,7 +186,7 @@
     <input type="file" id="arquivo" aria-label="Subir romaneio (PDF ou planilha)">
   </div>
   <div class="opcoes">
-    <span class="fotoWrap"><span class="pill destaque">📷 Fotografar romaneio</span>
+    <span class="fotoWrap" style="display:none"><span class="pill destaque">📷 Fotografar romaneio</span>
       <input type="file" id="fotoInput" accept="image/*" capture="environment" aria-label="Fotografar romaneio"></span>
     <button class="linkColar" id="abrirColar" type="button">📋 Colar endereços</button>
     <details class="outroLugar" id="outroLugar"><summary>📍 Sair de outro lugar</summary>
@@ -214,6 +224,12 @@
 </div></div>
 
 <div id="toast"></div>
+
+<div id="ajudaInst"><div class="caixa">
+  <h3 id="aiTitulo">Instalar o LogRota</h3>
+  <div id="aiPassos"></div>
+  <div class="acoes"><button id="aiCopiar" type="button">Copiar link</button><button id="aiFechar" type="button">Fechar</button></div>
+</div></div>
 
 <div id="modal"><div class="caixa">
   <b>Substituir a rota atual?</b>
@@ -262,7 +278,7 @@ Object.defineProperty(google.script, 'run', { get: function () {
   return r;
 } });
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
 var CHAVE = 'logrota.v1';
 var MAX_MB = 15;
@@ -1011,32 +1027,87 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 }
 var pedidoInstalar = null;
+var LINK_APP = location.href.split('#')[0].split('?')[0];
+var ua = navigator.userAgent || '';
 var instalado = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-var ehIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-function dispensouInstalar() { try { return localStorage.getItem('logrota.semInstalar') === '1'; } catch (e) { return false; } }
-function mostrarInstalar(modo) {
+var ehIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+var ehAndroid = /Android/i.test(ua);
+var navInterno = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Telegram|TikTok|Snapchat|; wv\)|GSA\//i.test(ua);
+var ehSamsung = /SamsungBrowser/i.test(ua);
+var ehChromeIOS = /CriOS/i.test(ua);
+function dispensouInstalar() { try { return sessionStorage.getItem('logrota.semInstalar') === '1'; } catch (e) { return false; } }
+function mostrarInstalar() {
   if (instalado || dispensouInstalar()) return;
+  if (!ehIOS && !ehAndroid && !pedidoInstalar) return;
   $('instalar').style.display = 'flex';
-  if (modo === 'ios') {
-    $('instalarTxt').innerHTML = '<b>Instale o LogRota</b>Toque em <b style="display:inline">Compartilhar</b> (quadrado com seta) e depois em <b style="display:inline">Adicionar à Tela de Início</b>.';
-    $('instalarBtn').style.display = 'none';
-  } else {
-    $('instalarTxt').innerHTML = '<b>Instale o LogRota</b>Fica com ícone no celular e abre em tela cheia.';
-    $('instalarBtn').style.display = '';
-  }
+  $('instalarTxt').innerHTML = navInterno
+    ? '<b>Instale o LogRota</b>Abra este link no ' + (ehIOS ? 'Safari' : 'Chrome') + ' para instalar.'
+    : '<b>Instale o LogRota</b>Fica com ícone no celular e abre em tela cheia.';
+  $('instalarBtn').textContent = navInterno ? 'Como?' : 'Instalar';
+  $('instalarBtn').style.display = '';
 }
-window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedidoInstalar = e; mostrarInstalar('android'); });
-window.addEventListener('appinstalled', function () { $('instalar').style.display = 'none'; toast('✓ LogRota instalado! Abra pelo ícone na tela.'); });
+function passosInstalar() {
+  if (navInterno) {
+    return '<p class="obs" style="font-size:14.5px;margin:0">Você abriu o link dentro de outro aplicativo (WhatsApp, Instagram…). Daí não dá para instalar.</p><ol>' +
+      '<li>Toque em <b>Copiar link</b> aqui embaixo.</li>' +
+      '<li>Abra o <b>' + (ehIOS ? 'Safari' : 'Chrome') + '</b>, cole o link na barra de endereço e abra.</li>' +
+      '<li>Toque em <b>Instalar</b> de novo.</li></ol>' +
+      (ehIOS ? '' : '<p class="obs" style="font-size:13px;margin:8px 0 0">Ou toque nos <span class="ic">⋮</span> no canto de cima e em <b>Abrir no Chrome</b> / <b>Abrir no navegador</b>.</p>');
+  }
+  if (ehIOS) {
+    return '<ol>' +
+      (ehChromeIOS ? '<li>Toque em <span class="ic">⬆︎</span> <b>Compartilhar</b> no canto de cima, ao lado do endereço.</li>'
+                   : '<li>Toque em <span class="ic">⬆︎</span> <b>Compartilhar</b> na barra de baixo do Safari (o quadrado com a seta).</li>') +
+      '<li>Role a lista para baixo e toque em <b>Adicionar à Tela de Início</b>.</li>' +
+      '<li>Toque em <b>Adicionar</b> no canto de cima.</li></ol>' +
+      '<p class="obs" style="font-size:13px;margin:8px 0 0">Não achou a opção? Abra este link no <b>Safari</b> (toque em Copiar link).</p>';
+  }
+  if (ehSamsung) {
+    return '<ol><li>Toque em <span class="ic">☰</span> no canto de baixo.</li>' +
+      '<li>Toque em <b>Adicionar página a</b> → <b>Tela inicial</b>.</li>' +
+      '<li>Confirme em <b>Adicionar</b>.</li></ol>';
+  }
+  return '<ol><li>Toque nos <span class="ic">⋮</span> no canto de cima do Chrome.</li>' +
+    '<li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li>' +
+    '<li>Confirme em <b>Instalar</b>. O ícone aparece na tela em alguns segundos.</li></ol>' +
+    '<p class="obs" style="font-size:13px;margin:8px 0 0">Não usa o Chrome? Copie o link e abra no Chrome.</p>';
+}
+function abrirAjudaInstalar() {
+  $('aiPassos').innerHTML = passosInstalar();
+  $('ajudaInst').style.display = 'flex';
+}
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedidoInstalar = e; mostrarInstalar(); });
+window.addEventListener('appinstalled', function () { pedidoInstalar = null; $('instalar').style.display = 'none'; $('ajudaInst').style.display = 'none'; toast('✓ LogRota instalado! Abra pelo ícone na tela.'); });
 $('instalarBtn').addEventListener('click', function () {
-  if (!pedidoInstalar) return;
-  pedidoInstalar.prompt();
-  pedidoInstalar.userChoice.then(function () { pedidoInstalar = null; $('instalar').style.display = 'none'; });
+  if (!pedidoInstalar) { abrirAjudaInstalar(); return; }
+  var p = pedidoInstalar;
+  try {
+    p.prompt();
+    p.userChoice.then(function (r) {
+      pedidoInstalar = null;
+      if (r && r.outcome === 'accepted') { $('instalar').style.display = 'none'; toast('Instalando… o ícone aparece na tela em alguns segundos.'); }
+      else abrirAjudaInstalar();
+    }).catch(function () { pedidoInstalar = null; abrirAjudaInstalar(); });
+  } catch (err) { pedidoInstalar = null; abrirAjudaInstalar(); }
 });
 $('instalarFechar').addEventListener('click', function () {
   $('instalar').style.display = 'none';
-  try { localStorage.setItem('logrota.semInstalar', '1'); } catch (e) {}
+  try { sessionStorage.setItem('logrota.semInstalar', '1'); } catch (e) {}
 });
-if (ehIOS && !instalado) mostrarInstalar('ios');
+$('aiFechar').addEventListener('click', function () { $('ajudaInst').style.display = 'none'; });
+$('ajudaInst').addEventListener('click', function (e) { if (e.target === $('ajudaInst')) $('ajudaInst').style.display = 'none'; });
+$('aiCopiar').addEventListener('click', function () {
+  function ok() { $('aiCopiar').textContent = '✓ Copiado'; setTimeout(function () { $('aiCopiar').textContent = 'Copiar link'; }, 2500); }
+  function velho() {
+    var t = document.createElement('textarea'); t.value = LINK_APP; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, 9999);
+    try { document.execCommand('copy'); ok(); } catch (e) { prompt('Copie o link:', LINK_APP); }
+    document.body.removeChild(t);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK_APP).then(ok, velho); else velho();
+});
+// mostra a faixa no celular mesmo quando o navegador não oferece o botão automático
+setTimeout(mostrarInstalar, ehIOS || navInterno ? 0 : 2500);
 </script>
 </body>
 </html>
