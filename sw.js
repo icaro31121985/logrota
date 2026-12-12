@@ -1,6 +1,6 @@
 // LogRota — funcionamento offline do aplicativo
 // A tela abre mesmo sem internet; montar a rota e buscar endereços precisam de conexão.
-var VERSAO = 'logrota-v6';
+var VERSAO = 'logrota-v7';
 var APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 var BIBLIOTECAS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js',
@@ -30,7 +30,7 @@ self.addEventListener('fetch', function (e) {
   if (url.hostname.indexOf('google') >= 0) return;               // Google/Apps Script: sempre internet
   if (req.mode === 'navigate' || url.pathname.slice(-10) === 'index.html') {
     // Tela do app: tenta a versão nova primeiro; sem internet, usa a guardada
-    e.respondWith(fetch(req).then(function (r) {
+    e.respondWith(fetch(req.url, { cache: 'no-cache' }).then(function (r) {
       var copia = r.clone(); caches.open(VERSAO).then(function (c) { c.put('./index.html', copia); });
       return r;
     }).catch(function () { return caches.match('./index.html'); }));
