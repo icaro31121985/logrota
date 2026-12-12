@@ -1,0 +1,339 @@
+/**
+ * LogRota — versão Apps Script (sem servidor, sem cartão, sem chave de API)
+ *
+ * Publicar como App da Web:
+ *   Executar como: "Usuário que acessa o app da Web"  -> a cota de mapas é de cada motorista
+ *   Quem pode acessar: "Qualquer pessoa com Conta do Google"
+ *
+ * O PDF é lido no celular do motorista (Index.html). Para cá vem só a lista de endereços.
+ */
+
+var PARADAS_POR_CHAMADA = 23;   // paradas intermediárias por consulta de rota
+var MAX_PARADAS = 150;          // endereços diferentes por romaneio
+var VOLTAR_PARA_BASE = true;
+var TIPOS_PRECISOS = ['street_address', 'premise', 'subpremise', 'establishment'];
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('LogRota')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
+    .addMetaTag('mobile-web-app-capable', 'yes');
+}
+
+// ---------------------------------------------------------------- API do aplicativo (PWA)
+// Implantação separada: App da Web, "Executar como: Eu", "Quem pode acessar: Qualquer pessoa".
+// O app manda {chave, acao, ...} em texto JSON; a resposta é {ok, dados} ou {ok:false, erro}.
+var CHAVE_APP = 'logrota-app-2026';  // a mesma que está no app (index.html)
+
+function doPost(e) {
+  var saida;
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.chave !== CHAVE_APP) throw new Error('Acesso negado.');
+    if (req.acao === 'rota') saida = { ok: true, dados: roteirizar(req.origem, req.grupos) };
+    else if (req.acao === 'endereco') saida = { ok: true, dados: enderecoDaCoordenada(req.lat, req.lng) };
+    else if (req.acao === 'ping') saida = { ok: true, dados: 'ok' };
+    else throw new Error('Ação desconhecida.');
+  } catch (err) {
+    saida = { ok: false, erro: (err && err.message) || String(err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(saida)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Chamado pela página. grupos = [{endereco, itens:[...], entregas}]
+ * Devolve {paradas, nao_localizados, avisos, total_entregas}.
+ */
+function roteirizar(origem, grupos) {
+  // origem: {lat, lng} (GPS do celular) ou texto com o endereço da base
+  if (!grupos || !grupos.length) throw new Error('Nenhum endereço encontrado no PDF.');
+  if (grupos.length > MAX_PARADAS) {
+    throw new Error('O romaneio tem ' + grupos.length + ' endereços; o limite é ' + MAX_PARADAS + '.');
+  }
+  var geocoder = Maps.newGeocoder().setRegion('br').setLanguage('pt-BR');
+
+  var base, voltar = VOLTAR_PARA_BASE;
+  if (origem && typeof origem === 'object' && isFinite(origem.lat) && isFinite(origem.lng)) {
+    base = { lat: Number(origem.lat), lng: Number(origem.lng), cidade: cidadePorCoordenada_(origem.lat, origem.lng) };
+    voltar = false;  // saindo da localização do entregador, a rota termina na última entrega
+  } else {
+    origem = String(origem || '').trim();
+    if (!origem) throw new Error('Não recebi o ponto de partida. Permita a localização ou digite um endereço.');
+    base = geocodificar_(geocoder, origem + ', Brasil');
+    if (!base) throw new Error('Não localizei o ponto de partida. Confira o endereço digitado.');
+  }
+  var cidade = base.cidade || '';  // endereços sem cidade usam a cidade do ponto de partida
+
+  var paradas = [], naoLocalizados = [], porCoordenada = {};
+  grupos.forEach(function (g) {
+    var ponto = geocodificarConferido_(geocoder, g.endereco, cidade);
+    if (!ponto) { naoLocalizados = naoLocalizados.concat(g.itens); return; }
+    var chave = ponto.lat.toFixed(5) + ',' + ponto.lng.toFixed(5);
+    if (!ponto.precisao_baixa && porCoordenada[chave]) {   // grafias diferentes do mesmo prédio
+      var existente = porCoordenada[chave];
+      existente.entregas += g.entregas;
+      g.itens.forEach(function (i) { if (existente.itens.indexOf(i) < 0) existente.itens.push(i); });
+      existente.codigos = existente.codigos.concat(g.codigos || []);
+      if (nivel_(g) < nivel_(existente)) { existente.prioridade = g.prioridade; existente.prioridade_txt = g.prioridade_txt; }
+      return;
+    }
+    var parada = { endereco: g.endereco, itens: g.itens.slice(), entregas: g.entregas, codigos: (g.codigos || []).slice(),
+                   prioridade: nivel_(g), prioridade_txt: g.prioridade_txt || '',
+                   lat: ponto.lat, lng: ponto.lng, precisao_baixa: ponto.precisao_baixa,
+                   endereco_google: ponto.endereco_google || '', bairro_diferente: !!ponto.bairro_diferente };
+    paradas.push(parada);
+    if (!ponto.precisao_baixa) porCoordenada[chave] = parada;
+  });
+
+  if (!paradas.length) throw new Error('Nenhum endereço do romaneio foi localizado no mapa.');
+
+  var avisos = [];
+  var ordenadas = ordenarParadas_(base, paradas, avisos, voltar);
+  var total = 0;
+  ordenadas.forEach(function (p, i) { p.ordem = i + 1; total += p.entregas; });
+  return { paradas: ordenadas, nao_localizados: naoLocalizados, avisos: avisos, total_entregas: total };
+}
+
+// ---------------------------------------------------------------- geocodificação
+
+function semAcento_(texto) {
+  return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function textoParaGeocodificar_(endereco, cidade) {
+  if (!cidade || /\b\d{5}-?\d{3}\b/.test(endereco)) return endereco + ', Brasil';
+  if (semAcento_(endereco).indexOf(semAcento_(cidade)) >= 0) return endereco + ', Brasil';
+  return endereco + ', ' + cidade + ', Brasil';
+}
+
+function geocodificar_(geocoder, texto) {
+  var cache = CacheService.getScriptCache();
+  var chave = 'g3:' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, semAcento_(texto), Utilities.Charset.UTF_8));
+  var salvo = cache.get(chave);
+  if (salvo) return JSON.parse(salvo);
+  // Cache permanente: endereço já buscado em outro dia não gasta a cota de mapas de novo
+  var props = PropertiesService.getScriptProperties();
+  var guardado = props.getProperty(chave);
+  if (guardado) { cache.put(chave, guardado, 21600); return JSON.parse(guardado); }
+
+  var resposta;
+  for (var tentativa = 0; ; tentativa++) {  // o Maps às vezes pede uma pausa entre chamadas
+    try { resposta = geocoder.geocode(texto); break; }
+    catch (e) {
+      if (tentativa >= 2) throw new Error(mensagemDeLimite_(e));
+      Utilities.sleep(1500 * (tentativa + 1));
+    }
+  }
+  if (resposta.status === 'OVER_QUERY_LIMIT') {
+    throw new Error('Sua conta Google atingiu o limite diário de mapas. Tente de novo amanhã.');
+  }
+  var ponto = null;
+  if (resposta.status === 'OK' && resposta.results && resposta.results.length) {
+    var r = resposta.results[0];
+    var tipos = r.types || [];
+    // Só achou a cidade/estado (sem a rua): melhor tratar como "não localizado" do que mandar para o centro
+    var soCidade = ['locality', 'administrative_area_level_1', 'administrative_area_level_2', 'country'].some(function (t) { return tipos.indexOf(t) >= 0; });
+    if (soCidade) { cache.put(chave, 'null', 600); return null; }
+    var preciso = tipos.some(function (t) { return TIPOS_PRECISOS.indexOf(t) >= 0; });
+    ponto = {
+      cidade: cidadeDe_(r),
+      bairro: bairroDe_(r),
+      lat: r.geometry.location.lat,
+      lng: r.geometry.location.lng,
+      precisao_baixa: !!r.partial_match || r.geometry.location_type === 'APPROXIMATE' || !preciso,
+      // endereço já corrigido pelo Google: é o que vai para o Maps (o texto do romaneio pode ter erro de leitura)
+      endereco_google: (r.formatted_address || '').replace(/, (Brazil|Brasil)$/, '')
+    };
+  }
+  cache.put(chave, JSON.stringify(ponto), ponto ? 21600 : 600);
+  if (ponto) { try { props.setProperty(chave, JSON.stringify(ponto)); } catch (e) { /* espaço cheio: segue sem guardar */ } }
+  return ponto;
+}
+
+function bairroDe_(resultado) {
+  var bairro = '';
+  (resultado.address_components || []).forEach(function (c) {
+    var t = c.types || [];
+    if (!bairro && (t.indexOf('sublocality_level_1') >= 0 || t.indexOf('sublocality') >= 0 || t.indexOf('neighborhood') >= 0)) bairro = c.long_name;
+  });
+  return bairro;
+}
+
+// Bairro escrito no romaneio: "Rua X - 252, Tristeza, Porto Alegre" -> "Tristeza"
+function bairroDoRomaneio_(endereco) {
+  var partes = String(endereco).split(',').map(function (s) { return s.trim(); });
+  return partes.length >= 3 ? partes[partes.length - 2] : '';
+}
+
+// O bairro que o Google achou aparece no endereço do romaneio? (aceita abreviação, ex.: "Cam" = Camaquã)
+function mesmoBairro_(endereco, ponto) {
+  if (!bairroDoRomaneio_(endereco) || !ponto.bairro) return true;  // sem como conferir
+  var texto = semAcento_(endereco).replace(/[^a-z0-9]+/g, ' ');
+  var palavras = texto.split(' ').filter(function (w) { return w.length >= 3; });
+  var doGoogle = semAcento_(ponto.bairro).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w.length >= 4; });
+  if (!doGoogle.length) return true;
+  var achadas = doGoogle.filter(function (w) {
+    return (' ' + texto + ' ').indexOf(' ' + w + ' ') >= 0 ||
+      palavras.some(function (p) { return w.indexOf(p) === 0; });
+  }).length;
+  return achadas * 2 >= doGoogle.length;
+}
+
+// Geocodifica e confere se o Google achou o endereço no mesmo bairro do romaneio.
+// O OCR às vezes troca "I" maiúsculo por "l" (ex.: "Rua lete" no lugar de "Rua Iete"): tenta corrigir.
+function geocodificarConferido_(geocoder, endereco, cidade) {
+  var ponto = geocodificar_(geocoder, textoParaGeocodificar_(endereco, cidade));
+  if (!ponto || mesmoBairro_(endereco, ponto)) return ponto;
+  var corrigido = endereco.replace(/(^|\s)l(?=[aeiouáéíóú])/g, '$1I');
+  if (corrigido !== endereco) {
+    var outro = geocodificar_(geocoder, textoParaGeocodificar_(corrigido, cidade));
+    if (outro && mesmoBairro_(endereco, outro)) return outro;
+  }
+  var copia = JSON.parse(JSON.stringify(ponto));
+  copia.precisao_baixa = true;
+  copia.bairro_diferente = true;
+  return copia;
+}
+
+function cidadeDe_(resultado) {
+  var cidade = '';
+  (resultado.address_components || []).forEach(function (c) {
+    if (!cidade && (c.types || []).indexOf('administrative_area_level_2') >= 0) cidade = c.long_name;
+  });
+  (resultado.address_components || []).forEach(function (c) {
+    if ((c.types || []).indexOf('locality') >= 0) cidade = c.long_name;
+  });
+  return cidade;
+}
+
+// Chamado pela página ao abrir: endereço aproximado de onde o entregador está
+function enderecoDaCoordenada(lat, lng) {
+  var r = Maps.newGeocoder().setLanguage('pt-BR').reverseGeocode(Number(lat), Number(lng));
+  if (r.status !== 'OK' || !r.results.length) return '';
+  return r.results[0].formatted_address.replace(/, Brazil$|, Brasil$/, '').replace(/, \d{5}-\d{3}/, '');
+}
+
+function cidadePorCoordenada_(lat, lng) {
+  try {
+    var r = Maps.newGeocoder().setLanguage('pt-BR').reverseGeocode(Number(lat), Number(lng));
+    return r.status === 'OK' && r.results.length ? cidadeDe_(r.results[0]) : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function mensagemDeLimite_(e) {
+  var msg = String(e && e.message || e);
+  if (/short time|per second/i.test(msg)) return 'O Google Maps pediu uma pausa. Tente de novo em instantes.';
+  if (/too many times|limit|quota/i.test(msg)) {
+    return 'Sua conta Google atingiu o limite diário de mapas. Tente de novo amanhã.';
+  }
+  return 'O Google Maps não respondeu. Tente de novo. (' + msg + ')';
+}
+
+// ---------------------------------------------------------------- ordenação
+
+function distanciaKm_(a, b) {
+  var rad = Math.PI / 180;
+  var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  var h = Math.pow(Math.sin(dLat / 2), 2) +
+          Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.pow(Math.sin(dLng / 2), 2);
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+
+function vizinhoMaisProximo_(base, pontos) {
+  var restantes = pontos.slice(), ordem = [], atual = base;
+  while (restantes.length) {
+    var melhor = 0, menor = Infinity;
+    for (var i = 0; i < restantes.length; i++) {
+      var d = distanciaKm_(atual, restantes[i]);
+      if (d < menor) { menor = d; melhor = i; }
+    }
+    atual = restantes.splice(melhor, 1)[0];
+    ordem.push(atual);
+  }
+  return ordem;
+}
+
+function otimizarBloco_(origem, destino, bloco) {
+  var identidade = bloco.map(function (_, i) { return i; });
+  if (bloco.length < 2) return identidade;
+  var finder = Maps.newDirectionFinder()
+    .setOrigin(origem.lat, origem.lng)
+    .setDestination(destino.lat, destino.lng)
+    .setMode(Maps.DirectionFinder.Mode.DRIVING)
+    .setOptimizeWaypoints(true)
+    .setLanguage('pt-BR');
+  bloco.forEach(function (p) { finder.addWaypoint(p.lat, p.lng); });
+  var resposta;
+  try {
+    resposta = finder.getDirections();
+  } catch (e) {
+    throw new Error(mensagemDeLimite_(e));
+  }
+  if (resposta.status !== 'OK' || !resposta.routes || !resposta.routes.length) {
+    throw new Error('Rota não encontrada (' + resposta.status + ')');
+  }
+  var ordem = resposta.routes[0].waypoint_order || [];
+  var conferida = ordem.slice().sort(function (a, b) { return a - b; });
+  for (var i = 0; i < bloco.length; i++) if (conferida[i] !== i) return identidade;
+  return ordem;
+}
+
+// Tenta de novo, com uma pausa, quando o Maps recusa a chamada
+function tentarOtimizar_(origem, destino, bloco) {
+  for (var tentativa = 0; ; tentativa++) {
+    try { return otimizarBloco_(origem, destino, bloco); }
+    catch (e) {
+      if (tentativa >= 2 || /limite diário/.test(e.message)) throw e;
+      Utilities.sleep(1500 * (tentativa + 1));
+    }
+  }
+}
+
+// Prioridade: número menor vai antes (1 = mais urgente; 50 = sem prioridade; 60 = baixa)
+function nivel_(g) {
+  var n = Number(g && g.prioridade);
+  return isFinite(n) && n > 0 ? n : 50;
+}
+
+// Ordena por nível de prioridade: primeiro todas as do nível 1, depois 2, ... e por fim as sem prioridade.
+// Cada nível é otimizado à parte e começa de onde o nível anterior terminou.
+function ordenarParadas_(base, paradas, avisos, voltar) {
+  var niveis = {};
+  paradas.forEach(function (p) { var n = nivel_(p); (niveis[n] = niveis[n] || []).push(p); });
+  var chaves = Object.keys(niveis).map(Number).sort(function (a, b) { return a - b; });
+  var resultado = [], atual = base;
+  chaves.forEach(function (n, k) {
+    var ultimo = k === chaves.length - 1;
+    var parte = ordenarGrupo_(atual, niveis[n], avisos, ultimo && voltar ? base : null);
+    resultado = resultado.concat(parte);
+    atual = parte[parte.length - 1];
+  });
+  return resultado;
+}
+
+function ordenarGrupo_(base, paradas, avisos, destinoFinal) {
+  var ordem = vizinhoMaisProximo_(base, paradas);
+  var blocos = [];
+  for (var i = 0; i < ordem.length; i += PARADAS_POR_CHAMADA) blocos.push(ordem.slice(i, i + PARADAS_POR_CHAMADA));
+  var resultado = [], atual = base;
+  blocos.forEach(function (bloco, n) {
+    var destino = n + 1 < blocos.length ? blocos[n + 1][0] : (destinoFinal || bloco[bloco.length - 1]);
+    var indices;
+    try {
+      indices = tentarOtimizar_(atual, destino, bloco);
+    } catch (e) {
+      console.log('Otimização do bloco ' + (n + 1) + ' falhou: ' + e.message);
+      if (/limite diário/.test(e.message)) throw e;
+      var aviso = 'Parte da rota foi ordenada só por proximidade (o Google Maps não respondeu).';
+      if (avisos.indexOf(aviso) < 0) avisos.push(aviso);
+      indices = bloco.map(function (_, k) { return k; });
+    }
+    var ordenado = indices.map(function (k) { return bloco[k]; });
+    resultado = resultado.concat(ordenado);
+    atual = ordenado[ordenado.length - 1];
+  });
+  return resultado;
+}
