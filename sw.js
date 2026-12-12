@@ -1,6 +1,6 @@
 // LogRota — funcionamento offline do aplicativo
 // A tela abre mesmo sem internet; montar a rota e buscar endereços precisam de conexão.
-var VERSAO = 'logrota-v17';
+var VERSAO = 'logrota-v18';
 var APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 var BIBLIOTECAS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js',

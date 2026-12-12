@@ -166,6 +166,7 @@
   .veiculo{display:flex;background:var(--s2);border:1px solid var(--linha);border-radius:12px;padding:3px;gap:3px}
   .veiculo button{flex:1;padding:8px 0;border-radius:9px;font-size:14px;font-weight:800;color:var(--mut)}
   .veiculo button.sel{background:var(--s1);color:var(--txt);box-shadow:0 1px 3px rgba(24,24,27,.15)}
+  .dicaMaps{display:none;font-size:12px;line-height:1.4;color:var(--mut);background:var(--s2);border-radius:10px;padding:8px 10px}
   .linhaFeito{display:flex;gap:8px}
   #btnEntreguei{display:none;flex:1;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:15px;background:var(--verde);color:#fff;font-weight:800;font-size:16px}
   #btnFalhaBarra{display:none;flex:none;align-items:center;justify-content:center;gap:6px;height:56px;padding:0 16px;border-radius:15px;background:var(--vermBg);border:1.5px solid rgba(220,38,38,.45);color:#B91C1C;font-weight:800;font-size:15px}
@@ -398,7 +399,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.0</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.1</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -426,6 +427,7 @@
         <a id="rotaMaps" href="#" target="_blank" rel="noopener"></a>
         <div id="porVez">por vez<div class="grupo"><button data-n="4" type="button">4</button><button data-n="9" type="button">9</button></div></div>
       </div>
+      <div class="dicaMaps" id="dicaMaps">Se o Maps abrir sem o botão <b>Iniciar</b>, toque no 🚗 no topo do Maps. Ele guarda o modo carro para as próximas vezes.</div>
       <div class="linhaFeito">
         <button id="btnEntreguei" type="button">✓ Entreguei</button>
         <button id="btnFalhaBarra" type="button" aria-label="Não entregue">✕ Não entregue</button>
@@ -1062,6 +1064,7 @@ function montarRotaMaps(atual) {
   // Moto: o Google Maps não aceita várias paradas no modo moto, então vai uma parada por vez
   $('porVez').style.display = (NO_CELULAR && atual >= 0 && veiculo !== 'moto') ? 'flex' : 'none';
   [].forEach.call(document.querySelectorAll('#veiculo button'), function (b) { b.classList.toggle('sel', b.dataset.v === veiculo); });
+  $('dicaMaps').style.display = (NO_CELULAR && veiculo !== 'moto' && atual >= 0) ? 'block' : 'none';
   marcarPorVez();
   if (atual < 0) { botao.style.display = 'none'; return; }
   var proximas = estado.paradas.slice(atual).filter(function (p) { return !p.entregue; }).slice(0, veiculo === 'moto' ? 1 : (NO_CELULAR ? porVez : 10));
