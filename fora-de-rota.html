@@ -120,6 +120,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="ibge.js?v=1"></script>
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbwa2Qx_yPfNtClkjhde9nLfo9P_mBMKxkexyWM70vmDaiXj1CqT1vcedDyGUCvjiT6LiA/exec';
 var CHAVE_APP = 'logrota-app-2026';
@@ -394,6 +395,18 @@ async function localizar(linhas) {
   var falta = {}, chaves = [];
   linhas.forEach(function (l) { if (l.lat == null) { var t = textoBusca(l); if (!(t in falta)) { falta[t] = null; chaves.push(t); } } });
   if (!chaves.length) return;
+  if (window.LogRotaIBGE) {  // banco do IBGE primeiro: não gasta a cota do Google
+    aviso('Procurando os endereços no banco do IBGE…', 'info');
+    var ib = await LogRotaIBGE.localizar(chaves, null, function (t) { aviso(t, 'info'); });
+    var noIbge = 0;
+    chaves = chaves.filter(function (t, k) {
+      var p = ib.pontos[k];
+      if (p) { falta[t] = { lat: p.lat, lng: p.lng, precisao_baixa: !!p.aproximado }; noIbge++; return false; }
+      return true;
+    });
+    window.__noIbge = noIbge;
+  }
+  if (!chaves.length) { preencher(); return; }
   $('prog').style.display = 'block';
   for (var i = 0; i < chaves.length; i += 50) {
     aviso('Buscando ' + chaves.length + ' endereço(s) sem coordenada no Google Maps… ' + Math.min(i + 50, chaves.length) + '/' + chaves.length, 'esp');
@@ -403,7 +416,8 @@ async function localizar(linhas) {
     parte.forEach(function (t, k) { falta[t] = res[k]; });
   }
   $('prog').firstChild.style.width = '100%';
-  linhas.forEach(function (l) { if (l.lat == null) { var p = falta[textoBusca(l)]; if (p) { l.lat = p.lat; l.lng = p.lng; l.aprox = p.precisao_baixa; } } });
+  preencher();
+  function preencher() { linhas.forEach(function (l) { if (l.lat == null) { var p = falta[textoBusca(l)]; if (p) { l.lat = p.lat; l.lng = p.lng; l.aprox = p.precisao_baixa; } } }); }
 }
 
 // ------------------------------------------------ análise

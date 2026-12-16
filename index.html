@@ -399,7 +399,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br><a href="fora-de-rota.html" target="_self" style="color:var(--mut)">Base: ver pacotes fora de rota</a> · LogRota v4.4</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br><a href="fora-de-rota.html" target="_self" style="color:var(--mut)">Base: ver pacotes fora de rota</a> · LogRota v4.5</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -468,6 +468,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="ibge.js?v=1"></script>
 <script>
 // ------------------------------------------------ ligação com o servidor (Apps Script)
 // URL da implantação "API do app" (Executar como: Eu / Qualquer pessoa). Troque ao publicar.
@@ -1339,7 +1340,16 @@ function processar(obterLido) {
     var grupos = agrupar(lido.enderecos, lido.codigos, lido.prioridades);
     if (!grupos.length) throw new Error('Nenhum endereço encontrado. Confira se é o romaneio do dia.');
     window.__lido = { enderecos: lido.enderecos.length, grupos: grupos.length, descartadas: lido.descartadas };
-    aviso(lido.enderecos.length + ' entregas lidas (' + grupos.length + ' endereços). Otimizando no Google Maps... (pode levar até 1 minuto)', 'carregando');
+    var achados = 0;
+    var ibge = window.LogRotaIBGE ? LogRotaIBGE.localizar(grupos.map(function (g) { return g.endereco; }), origem, function (t) { aviso(t, 'carregando'); })
+                                  : Promise.resolve({ pontos: [] });
+    return ibge.then(function (ib) {
+    grupos.forEach(function (g, i) {
+      var p = ib.pontos[i];
+      if (p) { g.lat = p.lat; g.lng = p.lng; g.aprox = !!p.aproximado; achados++; }
+    });
+    window.__lido.ibge = achados;
+    aviso(lido.enderecos.length + ' entregas lidas (' + grupos.length + ' endereços' + (achados ? ', ' + achados + ' achados no banco do IBGE' : '') + '). Otimizando a rota... (pode levar até 1 minuto)', 'carregando');
     google.script.run
       .withSuccessHandler(function (r) {
         estado = { data: hoje(), origem: typeof origem === 'string' ? origem : '',
@@ -1360,6 +1370,7 @@ function processar(obterLido) {
         ocupado(false);
       })
       .roteirizar(origem, grupos);
+    });
   }).catch(function (e) {
     var msg = (e && e.message) || String(e);
     if (msg === 'ARQUIVO_INVALIDO') msg = 'Esse arquivo não é PDF nem planilha. Escolha o romaneio em PDF ou a planilha (.xlsx, .xls ou .csv).';

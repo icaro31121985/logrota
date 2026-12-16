@@ -67,7 +67,10 @@ function roteirizar(origem, grupos) {
 
   var paradas = [], naoLocalizados = [], porCoordenada = {};
   grupos.forEach(function (g) {
-    var ponto = geocodificarConferido_(geocoder, g.endereco, cidade);
+    // Endereço já localizado no celular pelo banco do IBGE: não gasta a cota do Google
+    var ponto = (isFinite(g.lat) && isFinite(g.lng) && g.lat !== null && g.lng !== null)
+      ? { lat: Number(g.lat), lng: Number(g.lng), precisao_baixa: !!g.aprox, endereco_google: '' }
+      : geocodificarConferido_(geocoder, g.endereco, cidade);
     if (!ponto) { naoLocalizados = naoLocalizados.concat(g.itens); return; }
     var chave = ponto.lat.toFixed(5) + ',' + ponto.lng.toFixed(5);
     if (!ponto.precisao_baixa && porCoordenada[chave]) {   // grafias diferentes do mesmo prédio

@@ -1,6 +1,6 @@
 // LogRota — funcionamento offline do aplicativo
 // A tela abre mesmo sem internet; montar a rota e buscar endereços precisam de conexão.
-var VERSAO = 'logrota-v21';
+var VERSAO = 'logrota-v22';
 var APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 var BIBLIOTECAS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js',
@@ -19,7 +19,7 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (nomes) {
-    return Promise.all(nomes.filter(function (n) { return n !== VERSAO; }).map(function (n) { return caches.delete(n); }));
+    return Promise.all(nomes.filter(function (n) { return n !== VERSAO && n !== 'logrota-ibge'; }).map(function (n) { return caches.delete(n); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -28,6 +28,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;                              // API (POST) vai direto para a internet
   var url = new URL(req.url);
   if (url.hostname.indexOf('google') >= 0) return;               // Google/Apps Script: sempre internet
+  if (url.pathname.indexOf('/dados/') >= 0) return;              // banco do IBGE: o app guarda à parte (logrota-ibge)
   if (req.mode === 'navigate' || url.pathname.slice(-10) === 'index.html') {
     // Tela do app: tenta a versão nova primeiro; sem internet, usa a guardada
     e.respondWith(fetch(req.url, { cache: 'no-cache' }).then(function (r) {
