@@ -33,6 +33,10 @@ function doPost(e) {
     if (req.acao === 'rota') saida = { ok: true, dados: roteirizar(req.origem, req.grupos) };
     else if (req.acao === 'endereco') saida = { ok: true, dados: enderecoDaCoordenada(req.lat, req.lng) };
     else if (req.acao === 'pontos') saida = { ok: true, dados: pontosDeEnderecos(req.enderecos, req.cidade) };
+    else if (req.acao === 'registrarRota') saida = { ok: true, dados: registrarRota(req.rota) };
+    else if (req.acao === 'statusParadas') saida = { ok: true, dados: statusParadas(req.itens) };
+    else if (req.acao === 'painel') { conferirSenhaPainel_(req.senha); saida = { ok: true, dados: dadosDoPainel(req.data) }; }
+    else if (req.acao === 'exportar') { conferirSenhaPainel_(req.senha); saida = { ok: true, dados: exportar(req.desde) }; }
     else if (req.acao === 'ping') saida = { ok: true, dados: 'ok' };
     else throw new Error('Ação desconhecida.');
   } catch (err) {
@@ -118,8 +122,13 @@ function geocodificar_(geocoder, texto) {
   if (salvo) return JSON.parse(salvo);
   // Cache permanente: endereço já buscado em outro dia não gasta a cota de mapas de novo
   var props = PropertiesService.getScriptProperties();
+  // Regras do Google Maps: coordenadas dele só podem ficar guardadas por até 30 dias
   var guardado = props.getProperty(chave);
-  if (guardado) { cache.put(chave, guardado, 21600); return JSON.parse(guardado); }
+  if (guardado) {
+    var g = JSON.parse(guardado);
+    if (g && g.t && Date.now() - g.t < 30 * 864e5) { cache.put(chave, guardado, 21600); return g; }
+    props.deleteProperty(chave);
+  }
 
   var resposta;
   for (var tentativa = 0; ; tentativa++) {  // o Maps às vezes pede uma pausa entre chamadas
@@ -151,7 +160,7 @@ function geocodificar_(geocoder, texto) {
     };
   }
   cache.put(chave, JSON.stringify(ponto), ponto ? 21600 : 600);
-  if (ponto) { try { props.setProperty(chave, JSON.stringify(ponto)); } catch (e) { /* espaço cheio: segue sem guardar */ } }
+  if (ponto) { ponto.t = Date.now(); try { props.setProperty(chave, JSON.stringify(ponto)); } catch (e) { /* espaço cheio: segue sem guardar */ } }
   return ponto;
 }
 
@@ -434,4 +443,136 @@ function pontosDeEnderecos(enderecos, cidade) {
     var p = geocodificarConferido_(geocoder, String(e || ''), cidade || '');
     return p ? { lat: p.lat, lng: p.lng, endereco_google: p.endereco_google || '', precisao_baixa: !!p.precisao_baixa } : null;
   });
+}
+
+// ======================================================================= PAINEL DA BASE
+// As rotas montadas pelos motoristas ficam numa planilha Google da conta do LogRota.
+// Aba "Rotas": uma linha por rota. Aba "Paradas": uma linha por parada, com o status atualizado.
+// A senha do painel fica nas propriedades do script (nunca no código, que é público no GitHub).
+var COLS_ROTAS = ['id_rota', 'data', 'motorista', 'rota', 'veiculo', 'inicio_lat', 'inicio_lng', 'paradas', 'pacotes', 'km_estimado', 'fora_area', 'criado_em'];
+var COLS_PARADAS = ['chave', 'id_rota', 'data', 'motorista', 'rota', 'ordem', 'endereco', 'bairro', 'lat', 'lng', 'pacotes', 'codigos',
+                    'fora_area', 'fora_km', 'status', 'entregues', 'nao_entregues', 'atualizado_em', 'entrega_lat', 'entrega_lng'];
+
+function planilha_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('PLANILHA_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('LogRota - Rotas dos motoristas');
+    var r = ss.getSheets()[0]; r.setName('Rotas'); r.appendRow(COLS_ROTAS); r.setFrozenRows(1);
+    var p = ss.insertSheet('Paradas'); p.appendRow(COLS_PARADAS); p.setFrozenRows(1);
+    props.setProperty('PLANILHA_ID', ss.getId());
+  }
+  var abaP = ss.getSheetByName('Paradas');
+  if (abaP.getLastColumn() < COLS_PARADAS.length) abaP.getRange(1, 1, 1, COLS_PARADAS.length).setValues([COLS_PARADAS]);
+  return ss;
+}
+
+function conferirSenhaPainel_(senha) {
+  var certa = PropertiesService.getScriptProperties().getProperty('SENHA_PAINEL');
+  if (!certa || String(senha || '') !== certa) throw new Error('Senha do painel incorreta.');
+}
+
+// Grava como texto puro: sem isso a planilha converte "2026-12-16" em data e muda o formato
+function escrever_(aba, linha, col, valores) {
+  var r = aba.getRange(linha, col, valores.length, valores[0].length);
+  r.setNumberFormat('@'); r.setValues(valores.map(function (l) { return l.map(function (v) { return v === '' ? '' : String(v); }); }));
+}
+function agora_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', "yyyy-MM-dd HH:mm:ss"); }
+function texto_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, max || 200); }
+function num_(v) { var n = Number(v); return isFinite(n) ? n : ''; }
+
+// O app manda a rota assim que ela é montada (e de novo, se o motorista remontar: substitui).
+function registrarRota(r) {
+  if (!r || !r.id || !r.paradas || !r.paradas.length) throw new Error('Rota vazia.');
+  if (r.paradas.length > 400) throw new Error('Rota grande demais.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ss = planilha_(), abaR = ss.getSheetByName('Rotas'), abaP = ss.getSheetByName('Paradas');
+    var id = texto_(r.id, 80);
+    apagarRota_(abaR, abaP, id);
+    var pacotes = 0, fora = 0;
+    var linhas = r.paradas.map(function (p, i) {
+      var n = Number(p.pacotes) || 1; pacotes += n; if (p.fora_area) fora++;
+      return [id + '|' + (i + 1), id, texto_(r.data, 10), texto_(r.motorista, 60), texto_(r.rota, 30), i + 1, texto_(p.endereco, 200),
+              texto_(p.bairro, 80), num_(p.lat), num_(p.lng), n, texto_((p.codigos || []).join(' '), 300),
+              p.fora_area ? 'sim' : '', p.fora_area ? num_(Math.round(p.fora_km * 10) / 10) : '', 'pendente', 0, 0, agora_(), '', ''];
+    });
+    escrever_(abaP, abaP.getLastRow() + 1, 1, linhas);
+    escrever_(abaR, abaR.getLastRow() + 1, 1, [[id, texto_(r.data, 10), texto_(r.motorista, 60), texto_(r.rota, 30), texto_(r.veiculo, 10),
+                    num_(r.inicio && r.inicio.lat), num_(r.inicio && r.inicio.lng), linhas.length, pacotes,
+                    num_(Math.round((Number(r.km) || 0) * 10) / 10), fora, agora_()]]);
+    return { id: id, paradas: linhas.length };
+  } finally { lock.releaseLock(); }
+}
+
+function apagarRota_(abaR, abaP, id) {
+  [abaP, abaR].forEach(function (aba) {
+    var col = aba === abaP ? 2 : 1, n = aba.getLastRow();
+    if (n < 2) return;
+    var ids = aba.getRange(2, col, n - 1, 1).getValues();
+    for (var i = ids.length - 1; i >= 0; i--) if (ids[i][0] === id) aba.deleteRow(i + 2);
+  });
+}
+
+// Status das paradas: [{id, ordem, status, entregues, nao_entregues}]. O app junta vários de uma vez.
+function statusParadas(itens) {
+  if (!itens || !itens.length) return 0;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var aba = planilha_().getSheetByName('Paradas'), n = aba.getLastRow(), feitos = 0;
+    if (n < 2) return 0;
+    var chaves = aba.getRange(2, 1, n - 1, 1).getValues().map(function (v) { return v[0]; });
+    var colStatus = COLS_PARADAS.indexOf('status') + 1;
+    itens.slice(0, 500).forEach(function (it) {
+      var k = chaves.lastIndexOf(texto_(it.id, 80) + '|' + Number(it.ordem));
+      if (k < 0) return;
+      var st = ['pendente', 'entregue', 'nao_entregue', 'parcial'].indexOf(it.status) >= 0 ? it.status : 'pendente';
+      var ponto = isFinite(it.lat) && isFinite(it.lng) && it.lat !== null ? [Number(it.lat), Number(it.lng)] : ['', ''];
+      escrever_(aba, k + 2, colStatus, [[st, Number(it.entregues) || 0, Number(it.nao_entregues) || 0, agora_()].concat(ponto)]);
+      feitos++;
+    });
+    return feitos;
+  } finally { lock.releaseLock(); }
+}
+
+function linhasComoObjetos_(aba, filtro) {
+  var n = aba.getLastRow(); if (n < 2) return [];
+  var v = aba.getRange(1, 1, n, aba.getLastColumn()).getDisplayValues(), cab = v[0], out = [];
+  for (var i = 1; i < v.length; i++) {
+    var o = {}; for (var c = 0; c < cab.length; c++) o[cab[c]] = v[i][c];
+    if (!filtro || filtro(o)) out.push(o);
+  }
+  return out;
+}
+
+// Painel: rotas e paradas de um dia (yyyy-mm-dd)
+function dadosDoPainel(data) {
+  data = texto_(data || Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd'), 10);
+  var ss = planilha_();
+  return {
+    data: data,
+    rotas: linhasComoObjetos_(ss.getSheetByName('Rotas'), function (o) { return o.data === data; }),
+    paradas: linhasComoObjetos_(ss.getSheetByName('Paradas'), function (o) { return o.data === data; })
+  };
+}
+
+// Cópia para o MySQL: tudo desde uma data
+function exportar(desde) {
+  desde = texto_(desde || '2000-01-01', 10);
+  var ss = planilha_();
+  return {
+    rotas: linhasComoObjetos_(ss.getSheetByName('Rotas'), function (o) { return o.data >= desde; }),
+    paradas: linhasComoObjetos_(ss.getSheetByName('Paradas'), function (o) { return o.data >= desde; })
+  };
+}
+
+// Rodar UMA vez no editor (Executar > configurarPainel): cria a planilha e grava a senha do painel.
+// Depois de rodar, apague a senha daqui e salve (ela fica só nas propriedades do script).
+function configurarPainel() {
+  var senha = '';
+  if (senha) PropertiesService.getScriptProperties().setProperty('SENHA_PAINEL', senha);
+  var ss = planilha_();
+  Logger.log('Planilha: ' + ss.getUrl());
+  Logger.log('Senha configurada: ' + (PropertiesService.getScriptProperties().getProperty('SENHA_PAINEL') ? 'sim' : 'NAO'));
 }

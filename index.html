@@ -102,6 +102,10 @@
   .campo span{font-size:11.5px;color:var(--mut);font-weight:700;letter-spacing:.02em}
   .campo input{width:100%;border:0;outline:0;font:inherit;font-size:15.5px;padding:6px 0 2px;background:transparent;color:var(--txt)}
   .campo input::placeholder{color:var(--mut2)}
+  .quem{display:grid;grid-template-columns:1.6fr 1fr;gap:0;overflow:hidden;margin-bottom:12px}
+  .quem .campo{border:0;border-radius:0;background:transparent}
+  .quem .campo+.campo{border-left:1px solid var(--linha)}
+  .quem.falta{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
   #colarBox{padding:14px}
   #colarBox textarea{width:100%;background:var(--s2);color:var(--txt);border:1px solid var(--linha2);border-radius:var(--rs);padding:12px;font:inherit;font-size:14.5px;margin-bottom:10px;resize:vertical;outline:0}
   #colarBox textarea:focus{border-color:rgba(24,24,27,.35)}
@@ -367,6 +371,10 @@
   </div>
 
   <div class="secao">Nova rota</div>
+  <div class="bloco quem" id="quem">
+    <label class="campo"><span>MOTORISTA</span><input id="motNome" placeholder="Seu nome" autocomplete="name" maxlength="60"></label>
+    <label class="campo"><span>ROTA</span><input id="motRota" placeholder="Ex.: SDI3" autocomplete="off" maxlength="30" style="text-transform:uppercase"></label>
+  </div>
   <div class="upwrap" id="btnSubir">
     <div class="up">
       <div class="ic"><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg></div>
@@ -399,7 +407,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.6</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.7</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -468,7 +476,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="ibge.js?v=2"></script>
+<script src="ibge.js?v=3"></script>
 <script>
 // ------------------------------------------------ ligação com o servidor (Apps Script)
 // URL da implantação "API do app" (Executar como: Eu / Qualquer pessoa). Troque ao publicar.
@@ -1142,7 +1150,7 @@ function marcarParada(i, valor) {
   p.entregue = valor;
   delete p.insucesso; p.falhas = falhasDe(p).map(function () { return false; });
   p.feitos = feitosDe(p).map(function () { return valor; });
-  salvar(); desenhar();
+  salvar(); desenhar(); statusDaParada(i);
   if (valor) {
     var prox = proximaPendente();
     toast(prox < 0 ? '✓ Parada ' + (i + 1) + ' entregue. Rota concluída!'
@@ -1165,12 +1173,12 @@ function conferirParada(i, msgParcial) {
   var nFalhas = falhas.filter(Boolean).length;
   if (resolvidos === feitos.length) {
     p.entregue = true; p.insucesso = nFalhas > 0;
-    salvar(); desenhar();
+    salvar(); desenhar(); statusDaParada(i);
     irParaProxima(nFalhas ? '✕ Parada ' + (i + 1) + ': ' + nFalhas + ' não entregue' + (nFalhas > 1 ? 's' : '') : '✓ Parada ' + (i + 1) + ' entregue');
     return;
   }
   p.entregue = false; p.insucesso = false;
-  salvar(); desenhar();
+  salvar(); desenhar(); statusDaParada(i);
   toast(msgParcial);
 }
 function alternarPacote(i, k) {
@@ -1340,13 +1348,13 @@ function processar(obterLido) {
     var grupos = agrupar(lido.enderecos, lido.codigos, lido.prioridades);
     if (!grupos.length) throw new Error('Nenhum endereço encontrado. Confira se é o romaneio do dia.');
     window.__lido = { enderecos: lido.enderecos.length, grupos: grupos.length, descartadas: lido.descartadas };
-    var achados = 0;
+    var achados = 0, regioes = {};
     var ibge = window.LogRotaIBGE ? LogRotaIBGE.localizar(grupos.map(function (g) { return g.endereco; }), origem, function (t) { aviso(t, 'carregando'); })
                                   : Promise.resolve({ pontos: [] });
     return ibge.then(function (ib) {
     grupos.forEach(function (g, i) {
       var p = ib.pontos[i];
-      if (p) { g.lat = p.lat; g.lng = p.lng; g.aprox = !!p.aproximado; achados++; }
+      if (p) { g.lat = p.lat; g.lng = p.lng; g.aprox = !!p.aproximado; achados++; if (p.bairro) regioes[g.endereco] = { bairro: p.bairro, cidade: p.cidade || '' }; }
     });
     window.__lido.ibge = achados;
     aviso(lido.enderecos.length + ' entregas lidas (' + grupos.length + ' endereços' + (achados ? ', ' + achados + ' achados no banco do IBGE' : '') + '). Otimizando a rota... (pode levar até 1 minuto)', 'carregando');
@@ -1357,6 +1365,7 @@ function processar(obterLido) {
                    paradas: r.paradas.map(function (p) { p.entregue = false; return p; }),
                    nao_localizados: r.nao_localizados, avisos: r.avisos };
         salvar(); desenhar();
+        try { registrarRotaNoPainel(regioes); } catch (e) {}
         var t = 'Rota pronta: ' + r.paradas.length + ' paradas, ' + r.total_entregas + ' entregas.';
         if (r.nao_localizados.length) t += ' ' + r.nao_localizados.length + ' sem localização (veja abaixo).';
         if (lido.descartadas) t += ' ' + lido.descartadas + ' linha(s) cortada(s) na quebra de página foram ignoradas: confira no papel.';
@@ -1385,6 +1394,7 @@ $('arquivo').addEventListener('change', function () {
   var f = this.files && this.files[0];
   permitirTroca = false;
   if (!f) return;
+  if (faltaQuem()) { try { this.value = ''; } catch (e) {} return; }
   aviso('Arquivo recebido: ' + f.name, 'carregando');
   try { this.value = ''; } catch (e) {}
   if (/^image\//.test(f.type || '')) { adicionarFoto(f); return; }  // foto da galeria
@@ -1527,7 +1537,101 @@ $('btnColar').addEventListener('click', function () {
 });
 var confirmarTrocaColar = false;
 
+// ------------------------------------------------ painel da base: motorista, rota e envio das entregas
+var CHAVE_QUEM = 'logrota.quem', CHAVE_FILA = 'logrota.fila';
+function quem() { return { motorista: ($('motNome').value || '').trim(), rota: ($('motRota').value || '').trim().toUpperCase() }; }
+(function () {
+  try { var q = JSON.parse(localStorage.getItem(CHAVE_QUEM) || '{}'); $('motNome').value = q.motorista || ''; $('motRota').value = q.rota || ''; } catch (e) {}
+  ['motNome', 'motRota'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      $('quem').classList.remove('falta');
+      try { localStorage.setItem(CHAVE_QUEM, JSON.stringify(quem())); } catch (e) {}
+    });
+  });
+})();
+function faltaQuem() {
+  var q = quem();
+  if (q.motorista && q.rota) return false;
+  $('quem').classList.add('falta');
+  aviso('Preencha seu nome e a rota antes de subir o romaneio.', 'erro');
+  (q.motorista ? $('motRota') : $('motNome')).focus();
+  return true;
+}
+function lerFila() { try { return JSON.parse(localStorage.getItem(CHAVE_FILA) || '[]'); } catch (e) { return []; } }
+function gravarFila(f) { try { localStorage.setItem(CHAVE_FILA, JSON.stringify(f.slice(-2000))); } catch (e) {} }
+function enfileirar(item) {
+  var f = lerFila().filter(function (x) {
+    if (item.tipo === 'rota') return x.id !== item.id;                                   // rota remontada: substitui tudo dela
+    return !(x.tipo === 'status' && x.id === item.id && x.ordem === item.ordem);         // fica só o último status da parada
+  });
+  f.push(item); gravarFila(f); enviarFila();
+}
+var enviandoFila = false;
+function enviarFila() {
+  if (enviandoFila) return;
+  var f = lerFila(); if (!f.length) return;
+  enviandoFila = true;
+  var rota = f.filter(function (x) { return x.tipo === 'rota'; })[0];
+  var lote = rota ? [rota] : f.filter(function (x) { return x.tipo === 'status'; }).slice(0, 200);
+  var envio = rota ? chamarApi({ acao: 'registrarRota', rota: rota.dados })
+                   : chamarApi({ acao: 'statusParadas', itens: lote.map(function (x) { return x.dados; }) });
+  envio.then(function () {
+    var resto = lerFila().filter(function (x) { return lote.indexOf(x) < 0 && !lote.some(function (l) { return l.chave === x.chave; }); });
+    gravarFila(resto); enviandoFila = false;
+    if (resto.length) setTimeout(enviarFila, 300);
+  }, function () { enviandoFila = false; setTimeout(enviarFila, 60000); });
+}
+window.addEventListener('online', enviarFila);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFila(); });
+
+// Bairro e cidade escritos no romaneio: "RUA X - 601, MENINO DEUS, Porto Alegre"
+function bairroCidadeDoTexto(e) {
+  var p = String(e || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (p.length >= 3) return { bairro: p[p.length - 2], cidade: p[p.length - 1] };
+  var m = /-\s*([^,\-]+)$/.exec(String(e || ''));
+  return { bairro: m ? m[1].trim() : '', cidade: '' };
+}
+function titulo(t) {
+  return String(t || '').toLowerCase().replace(/(^|\s)(\S)/g, function (a, b, c) { return b + c.toUpperCase(); })
+    .replace(/\b(De|Da|Do|Das|Dos|E)\b/g, function (w) { return w.toLowerCase(); });
+}
+function registrarRotaNoPainel(regioes) {
+  var q = quem();
+  estado.idRota = hoje() + '-' + (q.motorista || 'motorista').toLowerCase().replace(/[^a-z0-9]+/g, '') + '-' + Date.now().toString(36);
+  estado.motorista = q.motorista; estado.rotaCod = q.rota;
+  var an = analisarArea(), fora = {};
+  an.fora.forEach(function (f) { fora[f.i] = f.km; });
+  var paradas = estado.paradas.map(function (p, i) {
+    var rg = (regioes && regioes[p.endereco]) || bairroCidadeDoTexto(p.endereco);
+    p.bairro = titulo(rg.bairro); p.cidade = titulo(rg.cidade);
+    return { endereco: p.endereco, bairro: p.bairro + (p.cidade ? ' - ' + p.cidade : ''), lat: p.lat, lng: p.lng,
+             pacotes: p.entregas || 1, codigos: p.codigos || [], fora_area: i in fora, fora_km: fora[i] || 0 };
+  });
+  salvar();
+  enfileirar({ tipo: 'rota', id: estado.idRota, chave: 'r|' + estado.idRota, dados: {
+    id: estado.idRota, data: hoje(), motorista: q.motorista, rota: q.rota, veiculo: veiculo,
+    inicio: estado.inicio, km: kmDaRota(-1).total, paradas: paradas } });
+}
+function statusDaParada(i) {
+  var p = estado.paradas[i];
+  if (!p || !estado.idRota) return;
+  var falhas = falhasDe(p).filter(Boolean).length, total = p.entregas || 1;
+  var st = !p.entregue ? (pacotesFeitos(p) || falhas ? 'parcial' : 'pendente') : (!p.insucesso ? 'entregue' : (falhas >= total ? 'nao_entregue' : 'parcial'));
+  var dados = { id: estado.idRota, ordem: i + 1, status: st, entregues: pacotesFeitos(p), nao_entregues: falhas };
+  var item = { tipo: 'status', id: estado.idRota, ordem: i + 1, chave: 's|' + estado.idRota + '|' + (i + 1), dados: dados };
+  if (st !== 'entregue' || !navigator.geolocation || !navigator.permissions) { enfileirar(item); return; }
+  // Ponto real da entrega (só se o motorista já permitiu a localização; não pede de novo)
+  navigator.permissions.query({ name: 'geolocation' }).then(function (perm) {
+    if (perm.state !== 'granted') { enfileirar(item); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (pos.coords.accuracy <= 60) { dados.lat = +pos.coords.latitude.toFixed(6); dados.lng = +pos.coords.longitude.toFixed(6); }
+      enfileirar(item);
+    }, function () { enfileirar(item); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+  }, function () { enfileirar(item); });
+}
+
 carregar();
+enviarFila();
 if (estado.origem) { $('origem').value = estado.origem; $('outroLugar').open = true; }
 desenhar();
 iniciarLocalizacao();

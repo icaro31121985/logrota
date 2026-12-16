@@ -129,20 +129,22 @@
     var nums = linhas.filter(function (l) { return l[0] > 0; });
     if (num && nums.length) {
       var ex = nums.filter(function (l) { return l[0] === num; })[0];
-      if (ex) return { lat: ex[1], lng: ex[2], como: 'numero' };
+      if (ex) return { lat: ex[1], lng: ex[2], como: 'numero', bairro: ex[3] };
       var lado = nums.filter(function (l) { return l[0] % 2 === num % 2; }); if (!lado.length) lado = nums;
       var ab = null, ac = null;
       lado.forEach(function (l) { if (l[0] < num && (!ab || l[0] > ab[0])) ab = l; if (l[0] > num && (!ac || l[0] < ac[0])) ac = l; });
       if (ab && ac && ac[0] - ab[0] <= 400) {
         var f = (num - ab[0]) / (ac[0] - ab[0]);
-        return { lat: ab[1] + f * (ac[1] - ab[1]), lng: ab[2] + f * (ac[2] - ab[2]), como: 'interpolado' };
+        return { lat: ab[1] + f * (ac[1] - ab[1]), lng: ab[2] + f * (ac[2] - ab[2]), como: 'interpolado', bairro: ab[3] };
       }
       var perto = lado.reduce(function (a, l) { return Math.abs(l[0] - num) < Math.abs(a[0] - num) ? l : a; });
-      if (Math.abs(perto[0] - num) <= 100) return { lat: perto[1], lng: perto[2], como: 'vizinho' };
+      if (Math.abs(perto[0] - num) <= 100) return { lat: perto[1], lng: perto[2], como: 'vizinho', bairro: perto[3] };
     }
     var num_ = function (a, b) { return a - b; };
     var la = linhas.map(function (l) { return l[1]; }).sort(num_), ln = linhas.map(function (l) { return l[2]; }).sort(num_);
-    return { lat: la[la.length >> 1], lng: ln[ln.length >> 1], como: 'rua' };
+    var cont = {}, bai = '';
+    linhas.forEach(function (l) { cont[l[3]] = (cont[l[3]] || 0) + 1; if (!bai || cont[l[3]] > cont[bai]) bai = l[3]; });
+    return { lat: la[la.length >> 1], lng: ln[ln.length >> 1], como: 'rua', bairro: bai };
   }
   function buscar(db, endereco) {
     var p = partes(endereco);
@@ -171,7 +173,7 @@
     var regiao = escolherRegiao(origem, enderecos);
     if (!regiao) return Promise.resolve({ regiao: null, pontos: [] });
     return abrir(regiao, progresso).then(function (db) {
-      return { regiao: regiao.nome, pontos: enderecos.map(function (e) { try { return buscar(db, e); } catch (x) { return null; } }) };
+      return { regiao: regiao.nome, pontos: enderecos.map(function (e) { try { var r = buscar(db, e); if (r) r.cidade = regiao.nome; return r; } catch (x) { return null; } }) };
     }).catch(function () { return { regiao: null, pontos: [] }; });
   }
 

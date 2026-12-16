@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LogRota · Painel da base</title>
+<link rel="icon" href="favicon-32.png?v=rota">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{--bg:#F4F4F5;--s1:#FFFFFF;--s2:#FAFAFA;--txt:#18181B;--mut:#71717A;--mut2:#A1A1AA;--linha:#E4E4E7;
+        --verde:#16A34A;--verm:#DC2626;--amar:#D97706;--roxo:#7C3AED;--r:14px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:14px;-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  header{height:56px;background:var(--s1);border-bottom:1px solid var(--linha);display:flex;align-items:center;gap:12px;padding:0 20px;position:sticky;top:0;z-index:1000}
+  .marca{display:flex;align-items:center;gap:9px;font-weight:800;font-size:16px}
+  .marca img{width:26px;height:26px;border-radius:7px}
+  .marca small{font-weight:500;color:var(--mut);font-size:13px}
+  .esp{flex:1}
+  .ctl{display:flex;align-items:center;gap:8px}
+  .ctl input[type=date]{height:36px;border:1px solid var(--linha);border-radius:10px;padding:0 10px;background:var(--s1)}
+  .btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--linha);background:var(--s1);font-weight:650;font-size:13px}
+  .btn:hover{background:var(--s2)}
+  .btn.esc{background:var(--txt);color:#fff;border-color:var(--txt)}
+  .atual{font-size:12px;color:var(--mut)}
+  main{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px 20px;max-width:1600px;margin:0 auto}
+  .card{background:var(--s1);border:1px solid var(--linha);border-radius:var(--r)}
+  .tit{font-size:11.5px;font-weight:750;letter-spacing:.05em;color:var(--mut);text-transform:uppercase;padding:14px 16px 8px}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;grid-column:1/-1}
+  .kpi{padding:14px 16px}
+  .kpi .v{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .kpi .l{font-size:12px;color:var(--mut);margin-top:2px}
+  .kpi.v1 .v{color:var(--verde)} .kpi.v2 .v{color:var(--verm)} .kpi.v3 .v{color:var(--roxo)}
+  #motoristas{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow:auto;padding-bottom:2px}
+  .mot{padding:12px 14px;text-align:left;width:100%;display:block;border:1px solid var(--linha);border-radius:12px;background:var(--s1)}
+  .mot:hover{border-color:#D4D4D8}
+  .mot.sel{border-color:var(--txt);box-shadow:0 0 0 1px var(--txt)}
+  .mot .l1{display:flex;align-items:center;gap:8px}
+  .mot .cor{width:10px;height:10px;border-radius:50%;flex:none}
+  .mot b{font-size:14.5px}
+  .mot .rt{margin-left:auto;font-size:12px;font-weight:700;background:var(--bg);border-radius:6px;padding:2px 7px}
+  .mot .barra{height:6px;border-radius:3px;background:var(--linha);margin:10px 0 8px;display:flex;overflow:hidden}
+  .mot .barra i{display:block;height:100%}
+  .mot .l3{display:flex;gap:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+  .mot .l3 .f{color:var(--roxo);font-weight:650}
+  .mot .rg{font-size:12px;color:var(--txt);margin-top:6px}
+  #mapaCard{position:relative;min-height:520px;overflow:hidden}
+  #mapa{position:absolute;inset:0}
+  .legenda{position:absolute;left:12px;bottom:12px;z-index:500;background:rgba(255,255,255,.95);border:1px solid var(--linha);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap}
+  .legenda span{display:flex;align-items:center;gap:5px}
+  .legenda i{width:10px;height:10px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #A1A1AA}
+  .baixo{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:11.5px;color:var(--mut);font-weight:700;padding:8px 16px;border-bottom:1px solid var(--linha);background:var(--s2)}
+  td{padding:9px 16px;border-bottom:1px solid var(--linha);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pct{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .pct i{display:block;height:6px;border-radius:3px;background:var(--txt);opacity:.75}
+  .vazio{padding:28px 16px;color:var(--mut);text-align:center}
+  .sub{color:var(--mut);font-size:12px}
+  #login{max-width:380px;margin:12vh auto;padding:28px}
+  #login h1{font-size:20px;margin-bottom:6px}
+  #login p{color:var(--mut);margin-bottom:18px;line-height:1.45}
+  #login input{width:100%;height:44px;border:1px solid var(--linha);border-radius:10px;padding:0 12px;margin-bottom:10px}
+  #login .btn{width:100%;height:44px}
+  #erro{color:var(--verm);font-size:13px;margin-top:10px;min-height:18px}
+  .leaflet-popup-content{font-size:13px;line-height:1.45}
+  @media (max-width:980px){main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.baixo{grid-template-columns:1fr}#motoristas{max-height:none}#mapaCard{min-height:420px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><img src="icon-192.png?v=rota" alt="">LogRota <small>· Painel da base</small></div>
+  <div class="esp"></div>
+  <div class="ctl" id="ctl" style="display:none">
+    <span class="atual" id="atual"></span>
+    <input type="date" id="dia">
+    <button class="btn" id="btnAtualizar" type="button">Atualizar</button>
+    <button class="btn" id="btnSair" type="button">Sair</button>
+  </div>
+</header>
+
+<div class="card" id="login" style="display:none">
+  <h1>Painel da base</h1>
+  <p>Rotas dos motoristas no mapa, entregas do dia, regiões rodadas e pacotes fora da área.</p>
+  <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password">
+  <button class="btn esc" id="btnEntrar" type="button">Entrar</button>
+  <div id="erro"></div>
+</div>
+
+<main id="app" style="display:none">
+  <div class="kpis">
+    <div class="card kpi"><div class="v" id="kMot">0</div><div class="l">Motoristas com rota</div></div>
+    <div class="card kpi"><div class="v" id="kPac">0</div><div class="l">Pacotes</div></div>
+    <div class="card kpi v1"><div class="v" id="kEnt">0</div><div class="l">Entregues</div></div>
+    <div class="card kpi v2"><div class="v" id="kNao">0</div><div class="l">Não entregues</div></div>
+    <div class="card kpi v3"><div class="v" id="kFora">0</div><div class="l">Pacotes fora da área</div></div>
+  </div>
+  <section>
+    <div class="tit" style="padding-left:2px">Motoristas</div>
+    <div id="motoristas"></div>
+  </section>
+  <section class="card" id="mapaCard">
+    <div id="mapa"></div>
+    <div class="legenda">
+      <span><i style="background:var(--verde)"></i>Entregue</span>
+      <span><i style="background:var(--verm)"></i>Não entregue</span>
+      <span><i style="background:var(--amar)"></i>Parcial</span>
+      <span><i style="background:#fff"></i>Pendente</span>
+      <span><i style="background:#fff;box-shadow:0 0 0 2px var(--roxo)"></i>Fora da área</span>
+    </div>
+  </section>
+  <div class="baixo">
+    <section class="card">
+      <div class="tit" id="titRegioes">Regiões rodadas</div>
+      <div id="regioes"></div>
+    </section>
+    <section class="card">
+      <div class="tit">Pacotes fora da área</div>
+      <div id="fora"></div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbwa2Qx_yPfNtClkjhde9nLfo9P_mBMKxkexyWM70vmDaiXj1CqT1vcedDyGUCvjiT6LiA/exec';
+var CHAVE_APP = 'logrota-app-2026';
+var CORES = ['#2563EB', '#DB2777', '#0891B2', '#EA580C', '#4F46E5', '#059669', '#9333EA', '#CA8A04', '#0F766E', '#BE123C'];
+var COR_STATUS = { entregue: '#16A34A', nao_entregue: '#DC2626', parcial: '#D97706', pendente: '#FFFFFF' };
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function fmt(n) { return (Math.round(n * 10) / 10).toLocaleString('pt-BR'); }
+function hojeBR() { return new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10); }
+
+var senha = '';
+try { senha = sessionStorage.getItem('logrota.painel') || ''; } catch (e) {}
+var dados = null, selecionado = null, mapa = null, camadas = null, timer = null;
+
+function api(corpo) {
+  corpo.chave = CHAVE_APP; corpo.senha = senha;
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.erro || 'Falha no servidor'); return j.dados; });
+}
+
+function mostrarLogin(msg) {
+  $('login').style.display = 'block'; $('app').style.display = 'none'; $('ctl').style.display = 'none';
+  $('erro').textContent = msg || ''; $('senha').focus();
+}
+function entrar() {
+  senha = $('senha').value.trim(); if (!senha) return;
+  $('btnEntrar').disabled = true; $('erro').textContent = '';
+  carregar().then(function () {
+    try { sessionStorage.setItem('logrota.painel', senha); } catch (e) {}
+  }).catch(function (e) { mostrarLogin(e.message); }).then(function () { $('btnEntrar').disabled = false; });
+}
+$('btnEntrar').addEventListener('click', entrar);
+$('senha').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+$('btnSair').addEventListener('click', function () { try { sessionStorage.removeItem('logrota.painel'); } catch (e) {} senha = ''; clearInterval(timer); mostrarLogin(''); });
+$('btnAtualizar').addEventListener('click', function () { carregar().catch(function (e) { alertar(e); }); });
+$('dia').addEventListener('change', function () { selecionado = null; carregar().catch(function (e) { alertar(e); }); });
+function alertar(e) { $('atual').textContent = 'Erro: ' + e.message; }
+
+function carregar() {
+  $('atual').textContent = 'Atualizando…';
+  return api({ acao: 'painel', data: $('dia').value || hojeBR() }).then(function (d) {
+    dados = d;
+    $('login').style.display = 'none'; $('app').style.display = 'grid'; $('ctl').style.display = 'flex';
+    if (!mapa) iniciarMapa();
+    desenhar(true);
+    $('atual').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    clearInterval(timer); timer = setInterval(function () { carregar().catch(alertar); }, 60000);
+  }, function (e) { if (/senha/i.test(e.message)) mostrarLogin(e.message); throw e; });
+}
+
+function iniciarMapa() {
+  mapa = L.map('mapa', { zoomControl: true }).setView([-23.55, -46.63], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  camadas = L.layerGroup().addTo(mapa);
+}
+
+// Agrupa as paradas por rota (id_rota), na ordem de entrega
+function rotasDoDia() {
+  var porId = {};
+  dados.rotas.forEach(function (r, i) { porId[r.id_rota] = { r: r, paradas: [], cor: CORES[i % CORES.length] }; });
+  dados.paradas.forEach(function (p) { if (porId[p.id_rota]) porId[p.id_rota].paradas.push(p); });
+  return Object.keys(porId).map(function (k) {
+    var x = porId[k]; x.paradas.sort(function (a, b) { return num(a.ordem) - num(b.ordem); });
+    var c = { pac: 0, ent: 0, nao: 0, fora: 0 };
+    x.paradas.forEach(function (p) { c.pac += num(p.pacotes) || 1; c.ent += num(p.entregues); c.nao += num(p.nao_entregues); if (p.fora_area) c.fora += num(p.pacotes) || 1; });
+    x.c = c; return x;
+  });
+}
+
+function regioesDe(lista) {
+  var cont = {}, total = 0;
+  lista.forEach(function (x) { x.paradas.forEach(function (p) {
+    var k = p.bairro || 'Sem bairro', n = num(p.pacotes) || 1; cont[k] = (cont[k] || 0) + n; total += n;
+  }); });
+  return Object.keys(cont).map(function (k) { return { nome: k, n: cont[k], pct: total ? cont[k] / total : 0 }; })
+    .sort(function (a, b) { return b.n - a.n; });
+}
+
+function desenhar(ajustar) {
+  var rotas = rotasDoDia();
+  var vis = selecionado ? rotas.filter(function (x) { return x.r.id_rota === selecionado; }) : rotas;
+  var tot = { pac: 0, ent: 0, nao: 0, fora: 0 };
+  rotas.forEach(function (x) { tot.pac += x.c.pac; tot.ent += x.c.ent; tot.nao += x.c.nao; tot.fora += x.c.fora; });
+  $('kMot').textContent = rotas.length; $('kPac').textContent = tot.pac; $('kEnt').textContent = tot.ent; $('kNao').textContent = tot.nao; $('kFora').textContent = tot.fora;
+
+  // lista de motoristas
+  $('motoristas').innerHTML = rotas.length ? rotas.map(function (x) {
+    var r = x.r, c = x.c, pend = Math.max(0, c.pac - c.ent - c.nao), top = regioesDe([x])[0];
+    return '<button class="mot' + (selecionado === r.id_rota ? ' sel' : '') + '" data-id="' + esc(r.id_rota) + '" type="button">' +
+      '<div class="l1"><span class="cor" style="background:' + x.cor + '"></span><b>' + esc(r.motorista || 'Sem nome') + '</b><span class="rt">' + esc(r.rota || '—') + '</span></div>' +
+      '<div class="barra"><i style="width:' + (100 * c.ent / (c.pac || 1)) + '%;background:var(--verde)"></i><i style="width:' + (100 * c.nao / (c.pac || 1)) + '%;background:var(--verm)"></i></div>' +
+      '<div class="l3"><span>' + c.ent + '/' + c.pac + ' entregues</span>' + (c.nao ? '<span style="color:var(--verm)">' + c.nao + ' não entregues</span>' : '') +
+      '<span>' + pend + ' pendentes</span><span>≈ ' + fmt(num(r.km_estimado)) + ' km</span>' + (c.fora ? '<span class="f">' + c.fora + ' fora da área</span>' : '') + '</div>' +
+      (top ? '<div class="rg">Mais rodou em <b>' + esc(top.nome) + '</b> (' + Math.round(top.pct * 100) + '%)</div>' : '') + '</button>';
+  }).join('') : '<div class="card vazio">Nenhuma rota neste dia.<br><span class="sub">As rotas aparecem aqui quando os motoristas sobem o romaneio no app.</span></div>';
+
+  // mapa
+  camadas.clearLayers();
+  var limites = [];
+  vis.forEach(function (x) {
+    var pts = x.paradas.filter(function (p) { return num(p.lat) && num(p.lng); });
+    var linha = pts.map(function (p) { return [num(p.lat), num(p.lng)]; });
+    if (num(x.r.inicio_lat)) linha.unshift([num(x.r.inicio_lat), num(x.r.inicio_lng)]);
+    if (linha.length > 1) L.polyline(linha, { color: x.cor, weight: 3, opacity: .75 }).addTo(camadas);
+    pts.forEach(function (p) {
+      var ll = [num(p.lat), num(p.lng)]; limites.push(ll);
+      if (p.fora_area) L.circleMarker(ll, { radius: 13, color: '#7C3AED', weight: 3, fill: false }).addTo(camadas);
+      L.circleMarker(ll, { radius: 7, color: x.cor, weight: 2.5, fillColor: COR_STATUS[p.status] || '#fff', fillOpacity: 1 })
+        .bindPopup('<b>' + esc(x.r.motorista) + ' · parada ' + esc(p.ordem) + '</b><br>' + esc(p.endereco) +
+          (p.bairro ? '<br><span class="sub">' + esc(p.bairro) + '</span>' : '') +
+          (p.codigos ? '<br>Pacotes: ' + esc(p.codigos) : '') +
+          '<br>Status: <b>' + esc(({ entregue: 'Entregue', nao_entregue: 'Não entregue', parcial: 'Parcial', pendente: 'Pendente' })[p.status] || p.status) + '</b>' +
+          (p.fora_area ? '<br><span style="color:#7C3AED">Fora da área: ≈ ' + esc(p.fora_km) + ' km das outras entregas</span>' : '') +
+          (p.status !== 'pendente' && p.atualizado_em ? '<br><span class="sub">Atualizado ' + esc(p.atualizado_em.slice(11, 16)) + '</span>' : ''))
+        .addTo(camadas);
+    });
+  });
+  if (ajustar && limites.length) mapa.fitBounds(limites, { padding: [30, 30], maxZoom: 15 });
+  setTimeout(function () { mapa.invalidateSize(); }, 50);
+
+  // regiões
+  var rg = regioesDe(vis);
+  $('titRegioes').textContent = 'Regiões rodadas' + (selecionado && vis[0] ? ' · ' + (vis[0].r.motorista || '') : ' · todas as rotas');
+  $('regioes').innerHTML = rg.length ? '<table><thead><tr><th>Bairro - cidade</th><th style="text-align:right">Pacotes</th><th style="text-align:right">% da rota</th></tr></thead><tbody>' +
+    rg.slice(0, 25).map(function (g) {
+      return '<tr><td>' + esc(g.nome) + '</td><td class="n">' + g.n + '</td><td class="n"><div class="pct"><i style="width:' + Math.max(4, g.pct * 80) + 'px"></i>' + Math.round(g.pct * 100) + '%</div></td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="vazio">Sem dados.</div>';
+
+  // fora da área
+  var fora = [];
+  vis.forEach(function (x) { x.paradas.forEach(function (p) { if (p.fora_area) fora.push({ x: x, p: p }); }); });
+  fora.sort(function (a, b) { return num(b.p.fora_km) - num(a.p.fora_km); });
+  $('fora').innerHTML = fora.length ? '<table><thead><tr><th>Motorista</th><th>Endereço</th><th style="text-align:right">Distância</th></tr></thead><tbody>' +
+    fora.map(function (f) {
+      return '<tr><td>' + esc(f.x.r.motorista) + '<div class="sub">' + esc(f.x.r.rota) + ' · parada ' + esc(f.p.ordem) + '</div></td><td>' + esc(f.p.endereco) +
+        (f.p.bairro ? '<div class="sub">' + esc(f.p.bairro) + '</div>' : '') + '</td><td class="n">≈ ' + esc(f.p.fora_km) + ' km</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="vazio">Nenhum pacote fora da área.</div>';
+}
+
+$('motoristas').addEventListener('click', function (e) {
+  var b = e.target.closest('.mot'); if (!b) return;
+  selecionado = selecionado === b.dataset.id ? null : b.dataset.id;
+  desenhar(true);
+});
+
+$('dia').value = hojeBR();
+if (senha) carregar().catch(function (e) { mostrarLogin(e.message); }); else mostrarLogin('');
+</script>
+</body>
+</html>
