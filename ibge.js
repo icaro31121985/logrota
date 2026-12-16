@@ -3,9 +3,9 @@
  * Se a região não tiver banco ou o endereço não estiver nele, o app usa o Google como antes. */
 (function () {
   var REGIOES = [
-    { id: 'porto_alegre', nome: 'Porto Alegre', centro: [-30.05, -51.19], raio: 25, cidades: ['porto alegre'] },
-    { id: 'campinas', nome: 'Campinas', centro: [-22.88, -47.07], raio: 25, cidades: ['campinas'] },
-    { id: 'bauru', nome: 'Bauru', centro: [-22.32, -49.06], raio: 20, cidades: ['bauru'] }
+    { id: 'porto_alegre', nome: 'Porto Alegre', centro: [-30.05, -51.19], raio: 25, cidades: ['porto alegre'], partes: 2 },
+    { id: 'campinas', nome: 'Campinas', centro: [-22.88, -47.07], raio: 25, cidades: ['campinas'], partes: 2 },
+    { id: 'bauru', nome: 'Bauru', centro: [-22.32, -49.06], raio: 20, cidades: ['bauru'], partes: 1 }
   ];
   var VERSAO = '2022-1';
   var SQLJS = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/';
@@ -75,19 +75,26 @@
     return sqlPronto;
   }
   function baixarBanco(regiao, progresso) {
-    var url = BASE + 'dados/' + regiao.id + '.db.gz?v=' + VERSAO;
+    // O arquivo vem em partes (o GitHub aceita arquivos pequenos): dados/<regiao>.db.gz.0, .1, ...
     var cache = window.caches ? caches.open('logrota-ibge') : Promise.resolve(null);
-    return cache.then(function (c) {
+    var avisou = false;
+    function parte(c, i) {
+      var url = BASE + 'dados/' + regiao.id + '.db.gz.' + i + '?v=' + VERSAO;
       return (c ? c.match(url) : Promise.resolve(null)).then(function (r) {
-        if (r) return r;
-        if (progresso) progresso('Baixando o banco de endereços de ' + regiao.nome + ' (só na primeira vez, cerca de 5 MB)...');
+        if (r) return r.arrayBuffer();
+        if (progresso && !avisou) { avisou = true; progresso('Baixando o banco de endereços de ' + regiao.nome + ' (só na primeira vez, cerca de 5 MB)...'); }
         return fetch(url).then(function (r) {
           if (!r.ok) throw new Error('banco ' + r.status);
           if (c) { try { c.put(url, r.clone()); } catch (e) {} }
-          return r;
+          return r.arrayBuffer();
         });
       });
-    }).then(function (r) {
+    }
+    return cache.then(function (c) {
+      var ps = []; for (var i = 0; i < (regiao.partes || 1); i++) ps.push(parte(c, i));
+      return Promise.all(ps);
+    }).then(function (bufs) {
+      var r = new Response(new Blob(bufs));
       if (!window.DecompressionStream) throw new Error('sem DecompressionStream');
       return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     });
