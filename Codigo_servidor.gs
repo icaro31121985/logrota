@@ -35,7 +35,6 @@ function doPost(e) {
     else if (req.acao === 'pontos') saida = { ok: true, dados: pontosDeEnderecos(req.enderecos, req.cidade) };
     else if (req.acao === 'registrarRota') saida = { ok: true, dados: registrarRota(req.rota) };
     else if (req.acao === 'statusParadas') saida = { ok: true, dados: statusParadas(req.itens) };
-    else if (req.acao === 'painel') { conferirSenhaPainel_(req.senha); saida = { ok: true, dados: dadosDoPainel(req.data) }; }
     else if (req.acao === 'exportar') { conferirSenhaPainel_(req.senha); saida = { ok: true, dados: exportar(req.desde) }; }
     else if (req.acao === 'ping') saida = { ok: true, dados: 'ok' };
     else throw new Error('Ação desconhecida.');
@@ -462,6 +461,7 @@ function planilha_() {
     var r = ss.getSheets()[0]; r.setName('Rotas'); r.appendRow(COLS_ROTAS); r.setFrozenRows(1);
     var p = ss.insertSheet('Paradas'); p.appendRow(COLS_PARADAS); p.setFrozenRows(1);
     props.setProperty('PLANILHA_ID', ss.getId());
+    criarAbasDeAnalise_(ss);
   }
   var abaP = ss.getSheetByName('Paradas');
   if (abaP.getLastColumn() < COLS_PARADAS.length) abaP.getRange(1, 1, 1, COLS_PARADAS.length).setValues([COLS_PARADAS]);
@@ -473,10 +473,11 @@ function conferirSenhaPainel_(senha) {
   if (!certa || String(senha || '') !== certa) throw new Error('Senha do painel incorreta.');
 }
 
-// Grava como texto puro: sem isso a planilha converte "2026-12-16" em data e muda o formato
+// Datas e ids vão como texto (com ') para a planilha não converter "2026-12-16"; números ficam números
 function escrever_(aba, linha, col, valores) {
-  var r = aba.getRange(linha, col, valores.length, valores[0].length);
-  r.setNumberFormat('@'); r.setValues(valores.map(function (l) { return l.map(function (v) { return v === '' ? '' : String(v); }); }));
+  aba.getRange(linha, col, valores.length, valores[0].length).setValues(valores.map(function (l) {
+    return l.map(function (v) { return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) ? "'" + v : v; });
+  }));
 }
 function agora_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', "yyyy-MM-dd HH:mm:ss"); }
 function texto_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, max || 200); }
@@ -567,12 +568,38 @@ function exportar(desde) {
   };
 }
 
-// Rodar UMA vez no editor (Executar > configurarPainel): cria a planilha e grava a senha do painel.
+// Rodar UMA vez no editor (Executar > configurarPainel): cria a planilha e grava a senha da cópia para o MySQL.
 // Depois de rodar, apague a senha daqui e salve (ela fica só nas propriedades do script).
 function configurarPainel() {
   var senha = '';
   if (senha) PropertiesService.getScriptProperties().setProperty('SENHA_PAINEL', senha);
   var ss = planilha_();
+  if (!ss.getSheetByName('Resumo por rota')) criarAbasDeAnalise_(ss);
   Logger.log('Planilha: ' + ss.getUrl());
   Logger.log('Senha configurada: ' + (PropertiesService.getScriptProperties().getProperty('SENHA_PAINEL') ? 'sim' : 'NAO'));
+}
+
+// Abas de análise (fórmulas): resumo por rota e regiões rodadas com % da rota
+function criarAbasDeAnalise_(ss) {
+  // Colunas de Paradas: B id_rota, C data, D motorista, E rota, H bairro, K pacotes, M fora_area, O status, P entregues, Q nao_entregues
+  var res = ss.getSheetByName('Resumo por rota') || ss.insertSheet('Resumo por rota', 0);
+  res.clear();
+  res.getRange('A1').setFormula('=QUERY(Paradas!B:Q,"select C, D, E, count(F), sum(K), sum(P), sum(Q) where B is not null group by C, D, E order by C desc, D ' +
+    'label C \'Data\', D \'Motorista\', E \'Rota\', count(F) \'Paradas\', sum(K) \'Pacotes\', sum(P) \'Entregues\', sum(Q) \'Não entregues\'",1)');
+  res.getRange('H1:K1').setValues([['Pendentes', '% entregue', 'Fora da área', 'Km estimado']]);
+  res.getRange('H2').setFormula('=ARRAYFORMULA(IF(A2:A="",,E2:E-F2:F-G2:G))');
+  res.getRange('I2').setFormula('=ARRAYFORMULA(IF(A2:A="",,IFERROR(F2:F/E2:E,0)))');
+  res.getRange('J2').setFormula('=ARRAYFORMULA(IF(A2:A="",,COUNTIFS(Paradas!C:C,A2:A,Paradas!D:D,B2:B,Paradas!M:M,"sim")))');
+  res.getRange('K2').setFormula('=ARRAYFORMULA(IF(A2:A="",,SUMIFS(Rotas!J:J,Rotas!B:B,A2:A,Rotas!C:C,B2:B)))');
+  res.getRange('I2:I').setNumberFormat('0%');
+  res.getRange('A1:K1').setFontWeight('bold'); res.setFrozenRows(1);
+
+  var reg = ss.getSheetByName('Regiões rodadas') || ss.insertSheet('Regiões rodadas', 1);
+  reg.clear();
+  reg.getRange('A1').setFormula('=QUERY(Paradas!B:K,"select C, D, E, H, sum(K) where B is not null group by C, D, E, H order by C desc, D, sum(K) desc ' +
+    'label C \'Data\', D \'Motorista\', E \'Rota\', H \'Bairro - cidade\', sum(K) \'Pacotes\'",1)');
+  reg.getRange('F1').setValue('% da rota');
+  reg.getRange('F2').setFormula('=ARRAYFORMULA(IF(A2:A="",,IFERROR(E2:E/SUMIFS(Paradas!K:K,Paradas!C:C,A2:A,Paradas!D:D,B2:B),0)))');
+  reg.getRange('F2:F').setNumberFormat('0%');
+  reg.getRange('A1:F1').setFontWeight('bold'); reg.setFrozenRows(1);
 }
