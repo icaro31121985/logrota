@@ -574,7 +574,7 @@ function configurarPainel() {
   var senha = '';
   if (senha) PropertiesService.getScriptProperties().setProperty('SENHA_PAINEL', senha);
   var ss = planilha_();
-  if (!ss.getSheetByName('Resumo por rota')) criarAbasDeAnalise_(ss);
+  criarAbasDeAnalise_(ss);
   Logger.log('Planilha: ' + ss.getUrl());
   Logger.log('Senha configurada: ' + (PropertiesService.getScriptProperties().getProperty('SENHA_PAINEL') ? 'sim' : 'NAO'));
 }
@@ -584,22 +584,22 @@ function criarAbasDeAnalise_(ss) {
   // Colunas de Paradas: B id_rota, C data, D motorista, E rota, H bairro, K pacotes, M fora_area, O status, P entregues, Q nao_entregues
   var res = ss.getSheetByName('Resumo por rota') || ss.insertSheet('Resumo por rota', 0);
   res.clear();
-  res.getRange('A1').setFormula('=QUERY(Paradas!B:Q,"select C, D, E, count(F), sum(K), sum(P), sum(Q) where B is not null group by C, D, E order by C desc, D ' +
-    'label C \'Data\', D \'Motorista\', E \'Rota\', count(F) \'Paradas\', sum(K) \'Pacotes\', sum(P) \'Entregues\', sum(Q) \'Não entregues\'",1)');
+  res.getRange('A1').setFormula('=QUERY(Paradas!B:Q;"select C, D, E, count(F), sum(K), sum(P), sum(Q) where B is not null group by C, D, E order by C desc, D ' +
+    'label C \'Data\', D \'Motorista\', E \'Rota\', count(F) \'Paradas\', sum(K) \'Pacotes\', sum(P) \'Entregues\', sum(Q) \'Não entregues\'";1)');
   res.getRange('H1:K1').setValues([['Pendentes', '% entregue', 'Fora da área', 'Km estimado']]);
-  res.getRange('H2').setFormula('=ARRAYFORMULA(IF(A2:A="",,E2:E-F2:F-G2:G))');
-  res.getRange('I2').setFormula('=ARRAYFORMULA(IF(A2:A="",,IFERROR(F2:F/E2:E,0)))');
-  res.getRange('J2').setFormula('=ARRAYFORMULA(IF(A2:A="",,COUNTIFS(Paradas!C:C,A2:A,Paradas!D:D,B2:B,Paradas!M:M,"sim")))');
-  res.getRange('K2').setFormula('=ARRAYFORMULA(IF(A2:A="",,SUMIFS(Rotas!J:J,Rotas!B:B,A2:A,Rotas!C:C,B2:B)))');
+  res.getRange('H2').setFormula('=ARRAYFORMULA(IF(A2:A="";;E2:E-F2:F-G2:G))');
+  res.getRange('I2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(F2:F/E2:E;0)))');
+  res.getRange('J2').setFormula('=ARRAYFORMULA(IF(A2:A="";;COUNTIFS(Paradas!C:C;A2:A;Paradas!D:D;B2:B;Paradas!M:M;"sim")))');
+  res.getRange('K2').setFormula('=ARRAYFORMULA(IF(A2:A="";;SUMIFS(Rotas!J:J;Rotas!B:B;A2:A;Rotas!C:C;B2:B)))');
   res.getRange('I2:I').setNumberFormat('0%');
   res.getRange('A1:K1').setFontWeight('bold'); res.setFrozenRows(1);
 
   var reg = ss.getSheetByName('Regiões rodadas') || ss.insertSheet('Regiões rodadas', 1);
   reg.clear();
-  reg.getRange('A1').setFormula('=QUERY(Paradas!B:K,"select C, D, E, H, sum(K) where B is not null group by C, D, E, H order by C desc, D, sum(K) desc ' +
-    'label C \'Data\', D \'Motorista\', E \'Rota\', H \'Bairro - cidade\', sum(K) \'Pacotes\'",1)');
+  reg.getRange('A1').setFormula('=QUERY(Paradas!B:K;"select C, D, E, H, sum(K) where B is not null group by C, D, E, H order by C desc, D, sum(K) desc ' +
+    'label C \'Data\', D \'Motorista\', E \'Rota\', H \'Bairro - cidade\', sum(K) \'Pacotes\'";1)');
   reg.getRange('F1').setValue('% da rota');
-  reg.getRange('F2').setFormula('=ARRAYFORMULA(IF(A2:A="",,IFERROR(E2:E/SUMIFS(Paradas!K:K,Paradas!C:C,A2:A,Paradas!D:D,B2:B),0)))');
+  reg.getRange('F2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(E2:E/SUMIFS(Paradas!K:K;Paradas!C:C;A2:A;Paradas!D:D;B2:B);0)))');
   reg.getRange('F2:F').setNumberFormat('0%');
   reg.getRange('A1:F1').setFontWeight('bold'); reg.setFrozenRows(1);
 }
