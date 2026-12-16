@@ -32,6 +32,7 @@ function doPost(e) {
     if (req.chave !== CHAVE_APP) throw new Error('Acesso negado.');
     if (req.acao === 'rota') saida = { ok: true, dados: roteirizar(req.origem, req.grupos) };
     else if (req.acao === 'endereco') saida = { ok: true, dados: enderecoDaCoordenada(req.lat, req.lng) };
+    else if (req.acao === 'pontos') saida = { ok: true, dados: pontosDeEnderecos(req.enderecos, req.cidade) };
     else if (req.acao === 'ping') saida = { ok: true, dados: 'ok' };
     else throw new Error('Ação desconhecida.');
   } catch (err) {
@@ -416,4 +417,18 @@ function ordenarGrupo_(base, paradas, avisos, destinoFinal) {
     }
   });
   return ordem;
+}
+
+/**
+ * Página "Pacotes fora de rota": só acha as coordenadas (não calcula rota).
+ * Recebe até 200 endereços; devolve {lat, lng, endereco_google, precisao_baixa} ou null para cada um.
+ */
+function pontosDeEnderecos(enderecos, cidade) {
+  if (!enderecos || !enderecos.length) return [];
+  if (enderecos.length > 200) throw new Error('Mande no máximo 200 endereços por vez.');
+  var geocoder = Maps.newGeocoder().setRegion('br').setLanguage('pt-BR');
+  return enderecos.map(function (e) {
+    var p = geocodificarConferido_(geocoder, String(e || ''), cidade || '');
+    return p ? { lat: p.lat, lng: p.lng, endereco_google: p.endereco_google || '', precisao_baixa: !!p.precisao_baixa } : null;
+  });
 }

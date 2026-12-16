@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogRota · Pacotes fora de rota</title>
+<link rel="icon" href="favicon-32.png?v=rota">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{--bg:#F4F4F5;--s1:#fff;--s2:#F4F4F5;--s3:#E4E4E7;--linha:rgba(24,24,27,.08);--linha2:rgba(24,24,27,.14);
+    --txt:#18181B;--mut:#71717A;--verm:#DC2626;--vermBg:rgba(220,38,38,.07);--roxo:#6D28D9;--roxoBg:rgba(124,58,237,.09);--verde:#16A34A;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-variant-numeric:tabular-nums}
+  button,input,select{font:inherit}
+  header{background:#fff;border-bottom:1px solid var(--linha);padding:12px 20px;position:sticky;top:0;z-index:1000}
+  header .d{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+  .marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+  .marca svg{width:30px;height:30px;border-radius:8px}
+  .marca small{font-weight:600;color:var(--mut);font-size:14px}
+  main{max-width:1280px;margin:0 auto;padding:18px 20px 40px;display:flex;flex-direction:column;gap:16px}
+  .bloco{background:var(--s1);border:1px solid var(--linha);border-radius:var(--r);padding:16px}
+  h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+  .up{position:relative;border:1.5px dashed #A1A1AA;border-radius:var(--r);padding:22px;text-align:center;background:#fff}
+  .up.arrastando{border-color:var(--txt);background:var(--s2)}
+  .up b{display:block;font-size:17px}
+  .up span{color:var(--mut);font-size:13.5px}
+  .up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .linha{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .campo{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);font-weight:700}
+  .campo input,.campo select{padding:8px 10px;border:1px solid var(--linha2);border-radius:10px;background:#fff;color:var(--txt);min-width:120px}
+  .campo input[type=checkbox]{min-width:0;width:18px;height:18px;padding:0}
+  .btn{padding:10px 14px;border-radius:10px;border:1px solid var(--linha2);background:#fff;font-weight:700;cursor:pointer}
+  .btn.prim{background:var(--txt);color:#fff;border-color:var(--txt)}
+  .btn:disabled{opacity:.45;cursor:default}
+  #aviso{display:none;padding:12px 14px;border-radius:12px;font-size:14px;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--linha);border-radius:var(--r);padding:12px 14px}
+  .stat .v{font-size:26px;font-weight:800}
+  .stat .l{font-size:12.5px;color:var(--mut);font-weight:700}
+  .stat.verm .v{color:var(--verm)} .stat.roxo .v{color:var(--roxo)}
+  .grade{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+  @media (max-width:900px){.grade{grid-template-columns:1fr}}
+  #mapa{height:560px;border-radius:var(--r);border:1px solid var(--linha)}
+  #mapaVazio{height:560px;display:flex;align-items:center;justify-content:center;color:var(--mut);border:1px dashed var(--linha2);border-radius:var(--r);text-align:center;padding:20px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);padding:8px 6px;border-bottom:1px solid var(--linha2);position:sticky;top:0;background:#fff}
+  td{padding:9px 6px;border-bottom:1px solid var(--linha);vertical-align:top}
+  tr.clic{cursor:pointer} tr.clic:hover td{background:var(--s2)}
+  .tabela{max-height:560px;overflow:auto}
+  .pill{display:inline-block;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:7px;background:var(--s3)}
+  .pill.fora{background:var(--roxoBg);color:var(--roxo)}
+  .pill.ok{background:rgba(22,163,74,.1);color:var(--verde)}
+  .sug{color:var(--verde);font-weight:700}
+  .cor{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .mut{color:var(--mut)} .peq{font-size:12.5px}
+  #rotas td:first-child{white-space:nowrap}
+  .prog{height:6px;background:var(--s3);border-radius:6px;overflow:hidden;margin-top:8px;display:none}
+  .prog div{height:100%;width:0;background:var(--txt);transition:width .3s}
+  footer{color:var(--mut);font-size:12.5px;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="d">
+  <div class="marca">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#18181B"/><path d="M26 74C26 52 52 80 52 58C52 50 58 46 62 46" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><circle cx="26" cy="74" r="8" fill="#fff"/><path d="M68 61C64 52 53 43 53 30A15 15 0 1 1 83 30C83 43 72 52 68 61Z" fill="#fff"/><circle cx="68" cy="30" r="6" fill="#18181B"/></svg>
+    LogRota <small>· Pacotes fora de rota</small>
+  </div>
+  <div class="linha">
+    <button class="btn" id="btnCsv" type="button" disabled>Baixar planilha</button>
+    <button class="btn prim" id="btnCopiar" type="button" disabled>Copiar resumo</button>
+  </div>
+</div></header>
+
+<main>
+  <section class="bloco">
+    <h2>1. Subir as rotas</h2>
+    <div class="up" id="up">
+      <b>Arraste ou escolha as planilhas das rotas</b>
+      <span>Romaneio em PDF, Excel ou CSV · pode subir vários de uma vez · cada PDF vira uma rota · uma coluna "Rota" separa as rotas (sem ela, cada arquivo vira uma rota)</span>
+      <input type="file" id="arquivos" multiple accept=".pdf,.xlsx,.xls,.csv,.txt">
+    </div>
+    <p class="mut peq" style="margin:10px 0 0">Colunas reconhecidas: <b>Rota</b>, <b>Pedido/Código</b>, <b>Endereço</b>, Número, Bairro, <b>Cidade</b>, CEP e, se tiver, <b>Latitude/Longitude</b>.
+      Com latitude e longitude a análise é na hora e não usa o Google; sem elas, o LogRota busca o endereço (gasta a cota diária).</p>
+    <div class="linha" style="margin-top:12px">
+      <label class="campo">CIDADE PADRÃO (se a planilha não tiver)<input id="cidadePadrao" placeholder="Ex.: Porto Alegre"></label>
+      <label class="campo">FORA DA ÁREA A PARTIR DE<select id="limite"><option value="1">1 km</option><option value="1.5" selected>1,5 km</option><option value="2">2 km</option><option value="3">3 km</option></select></label>
+      <button class="btn prim" id="btnAnalisar" type="button" disabled>Analisar</button>
+      <span class="mut peq" id="arquivosInfo"></span>
+    </div>
+    <div class="prog" id="prog"><div></div></div>
+  </section>
+
+  <div id="aviso"></div>
+
+  <section id="resultado" style="display:none;flex-direction:column;gap:16px">
+    <div class="stats" id="stats"></div>
+    <div class="grade">
+      <div class="bloco" style="padding:10px">
+        <div class="linha" style="margin:2px 4px 10px">
+          <label class="campo">MOSTRAR<select id="filtroRota"><option value="">Todas as rotas</option></select></label>
+          <label class="campo" style="flex-direction:row;align-items:center;gap:6px;color:var(--txt)"><input type="checkbox" id="soFora"> só fora da área</label>
+        </div>
+        <div id="mapa"></div>
+        <div id="mapaVazio" style="display:none">O mapa precisa de internet para carregar.<br>A lista ao lado funciona normalmente.</div>
+      </div>
+      <div class="bloco">
+        <h2>Pacotes fora da área</h2>
+        <div class="tabela"><table id="tabFora"><thead><tr><th>Rota</th><th>Endereço / pedido</th><th>Longe das outras</th><th>Encaixa melhor em</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="bloco">
+      <h2>Resumo por rota</h2>
+      <div class="tabela" style="max-height:none"><table id="rotas"><thead><tr><th>Rota</th><th>Pacotes</th><th>Endereços</th><th>Área (ponta a ponta)</th><th>Fora da área</th><th>Sem localização</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <footer>Os arquivos são lidos neste navegador e não ficam salvos. Só os endereços sem coordenada vão para o Google Maps.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbwa2Qx_yPfNtClkjhde9nLfo9P_mBMKxkexyWM70vmDaiXj1CqT1vcedDyGUCvjiT6LiA/exec';
+var CHAVE_APP = 'logrota-app-2026';
+var FATOR_RUA = 1.3;
+var CORES = ['#2563EB','#DB2777','#059669','#D97706','#0891B2','#7C3AED','#65A30D','#DC2626','#4F46E5','#0D9488','#C026D3','#EA580C','#1D4ED8','#BE123C','#15803D','#A16207'];
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function sem(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+function fmtKm(v) { return (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' km'; }
+function aviso(t, tipo) {
+  var a = $('aviso'), c = { info: ['#EFF6FF', '#1E40AF'], erro: ['#FEF2F2', '#991B1B'], ok: ['#F0FDF4', '#166534'], esp: ['#FFFBEB', '#92400E'] }[tipo || 'info'];
+  if (!t) { a.style.display = 'none'; return; }
+  a.style.display = 'block'; a.style.background = c[0]; a.style.color = c[1]; a.textContent = t;
+}
+function distKm(a, b) {
+  var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  var h = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.pow(Math.sin(dLng / 2), 2);
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+function mediana(v) { var a = v.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; }
+function numero(v) { if (v == null || v === '') return NaN; return parseFloat(String(v).replace(',', '.')); }
+
+// ------------------------------------------------ leitura das planilhas
+var arquivos = [];
+var COLS = {
+  rota: /^(rota|route|nome da rota|id rota|codigo da rota|rota id)$/,
+  pedido: /^(pedido|codigo|cod|os|id|tracking|pacote|codigo do pedido|numero do pedido|id pacote|package)$/,
+  endereco: /^(endereco|endereco completo|logradouro|rua|address|endereco de entrega|destino)$/,
+  numero: /^(numero|n|nº|no|num)$/,
+  bairro: /^(bairro|district|neighborhood)$/,
+  cidade: /^(cidade|municipio|city)$/,
+  cep: /^(cep|zip|codigo postal)$/,
+  lat: /^(lat|latitude)$/,
+  lng: /^(lng|lon|long|longitude)$/
+};
+function acharColunas(cab) {
+  var m = {};
+  cab.forEach(function (c, i) {
+    var n = sem(c).replace(/[._]/g, ' ').replace(/\s+/g, ' ');
+    Object.keys(COLS).forEach(function (k) { if (m[k] == null && COLS[k].test(n)) m[k] = i; });
+  });
+  if (m.endereco == null) cab.forEach(function (c, i) { if (m.endereco == null && /endere/.test(sem(c))) m.endereco = i; });
+  return m;
+}
+// ------------------------------------------------ leitura do PDF (no celular)
+// AJUSTE CONFORME O PADRÃO DO ROMANEIO
+// (sem lookbehind: iPhones com iOS antigo não entendem e o app inteiro travaria)
+var LOGRADOURO = /(^|[^\wÀ-ú])(rua|r\.?|avenida|av\.?|acesso|estrada|estr\.|travessa|tv\.|alameda|al\.|rodovia|rod\.|pra[çc]a|p[çc]a\.?|largo|viela|passagem)\s+[\wÀ-ú]/i;
+var CEP = /\b\d{5}-?\d{3}\b/;
+var COMPLEMENTO = /\s*[,\-]?\s*\b(apto|apt|ap|apartamento|bloco|bl|sala|cj|conjunto|fundos|torre|casa)\b\.?\s*[\w\-]*/gi;
+
+function linhasDoPdf(pdf) {
+  var paginas = [];
+  for (var n = 1; n <= pdf.numPages; n++) paginas.push(pdf.getPage(n).then(function (p) { return p.getTextContent(); }));
+  return Promise.all(paginas).then(function (conteudos) {
+    var linhas = [];
+    conteudos.forEach(function (tc) {
+      var grupos = [];  // agrupa trechos pela altura (y), com tolerância de 2pt
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var y = it.transform[5], x = it.transform[4];
+        var g = grupos.find(function (g) { return Math.abs(g.y - y) <= 2; });
+        if (!g) { g = { y: y, itens: [] }; grupos.push(g); }
+        g.itens.push({ x: x, s: it.str });
+      });
+      grupos.sort(function (a, b) { return b.y - a.y; });
+      grupos.forEach(function (g) {
+        g.itens.sort(function (a, b) { return a.x - b.x; });
+        linhas.push(g.itens.map(function (i) { return i.s; }).join(' ').replace(/\s+/g, ' ').trim());
+      });
+    });
+    return linhas;
+  });
+}
+
+function extrairEnderecos(linhas) {
+  var enderecos = [];
+  linhas.forEach(function (linha, i) {
+    var m = LOGRADOURO.exec(linha);
+    if (!m) return;
+    var end = linha.slice(m.index + m[1].length).replace(/\s+/g, ' ').replace(/^[\s\-;,]+|[\s\-;,]+$/g, '');
+    if (!CEP.test(end) && i + 1 < linhas.length) {
+      var cep = CEP.exec(linhas[i + 1]);
+      if (cep && !LOGRADOURO.test(linhas[i + 1])) end += ', ' + cep[0];
+    }
+    enderecos.push(end);
+  });
+  return enderecos;
+}
+
+// ------------------------------------------------ PDF sem texto (letras desenhadas): OCR no celular
+var TESSERACT = {
+  workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+  langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int'
+};
+
+function agruparPosicoes(valores, minimo) {
+  var grupos = [];
+  for (var i = 0; i < valores.length; i++) {
+    if (valores[i] < minimo) continue;
+    var g = grupos[grupos.length - 1];
+    if (g && i - g[g.length - 1] <= 2) g.push(i); else grupos.push([i]);
+  }
+  return grupos.map(function (g) { return Math.round((g[0] + g[g.length - 1]) / 2); });
+}
+
+// Acha a última coluna da tabela (Endereço) e as linhas horizontais que separam as células.
+function acharCelulasEndereco(ctx, w, h) {
+  var d = ctx.getImageData(0, 0, w, h).data;
+  var escuro = new Uint8Array(w * h);
+  for (var i = 0, p = 0; i < w * h; i++, p += 4) escuro[i] = (d[p] + d[p + 1] + d[p + 2]) < 480 ? 1 : 0;
+  var col = new Uint32Array(w), maxCol = 0;
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) col[x] += escuro[y * w + x];
+  for (x = 0; x < w; x++) if (col[x] > maxCol) maxCol = col[x];
+  if (maxCol < 60) return null;
+  var vx = agruparPosicoes(col, maxCol * 0.8);
+  if (vx.length < 2) return null;
+  var x0 = vx[vx.length - 2], x1 = vx[vx.length - 1];
+  var lin = new Uint32Array(h);
+  for (y = 0; y < h; y++) for (x = x0; x < x1; x++) lin[y] += escuro[y * w + x];
+  var hy = agruparPosicoes(lin, (x1 - x0) * 0.97);  // só linhas que cruzam a coluna inteira
+  if (!hy.length) return null;
+  // Até onde a borda direita da tabela continua sem interrupção (linha cortada entre páginas).
+  // Só conta o trecho ligado à tabela, para não pegar quadros de cabeçalho acima dela.
+  function tinta(y) { return escuro[y * w + x1] || escuro[y * w + x1 - 1] || escuro[y * w + x1 + 1]; }
+  var topo = hy[0], base = hy[hy.length - 1];
+  while (topo > 0 && tinta(topo - 1)) topo--;
+  while (base < h - 1 && tinta(base + 1)) base++;
+  var linhasReais = hy.slice();
+  var cortadas = {};
+  if (hy[0] - topo > 10) { hy.unshift(topo); cortadas[0] = true; }
+  if (base - hy[hy.length - 1] > 10) { hy.push(base); cortadas[hy.length - 2] = true; }
+  var celulas = [];
+  for (i = 0; i < hy.length - 1; i++) {
+    if (hy[i + 1] - hy[i] > 10) celulas.push({ y0: hy[i], y1: hy[i + 1], cortada: !!cortadas[i] });
+  }
+  return { x0: x0, x1: x1, y0: hy[0], y1: hy[hy.length - 1], linhas: linhasReais, celulas: celulas };
+}
+
+function enderecosPorOcr(pdf, progresso) {
+  var worker, enderecos = [], descartadas = 0;
+  return Tesseract.createWorker('por', 1, TESSERACT).then(function (w) {
+    worker = w;
+    var cadeia = Promise.resolve();
+    for (var n = 1; n <= pdf.numPages; n++) (function (n) {
+      cadeia = cadeia.then(function () {
+        progresso('Lendo o romaneio pela imagem: página ' + n + ' de ' + pdf.numPages + '...');
+        return pdf.getPage(n);
+      }).then(function (pagina) {
+        var vp = pagina.getViewport({ scale: 2 });
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        return pagina.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+          var tabela = acharCelulasEndereco(ctx, canvas.width, canvas.height);
+          if (!tabela) {  // sem tabela: lê a página inteira e procura linhas com endereço
+            return worker.recognize(canvas).then(function (r) {
+              enderecos = enderecos.concat(extrairEnderecos(r.data.lines.map(function (l) { return l.text.trim(); })));
+            });
+          }
+          // Recorta só a coluna Endereço, do topo ao fim da tabela
+          var larg = tabela.x1 - tabela.x0 - 6, alt = tabela.y1 - tabela.y0 + 1;
+          var faixa = document.createElement('canvas');
+          faixa.width = larg; faixa.height = alt;
+          faixa.getContext('2d').drawImage(canvas, tabela.x0 + 3, tabela.y0, larg, alt, 0, 0, larg, alt);
+          // Apaga as linhas da tabela: elas atrapalham o OCR a separar as linhas de texto
+          var fctx = faixa.getContext('2d');
+          fctx.fillStyle = '#fff';
+          tabela.linhas.forEach(function (y) { fctx.fillRect(0, y - tabela.y0 - 3, larg, 7); });
+          return worker.recognize(faixa).then(function (r) {
+            var textos = tabela.celulas.map(function () { return []; });
+            r.data.lines.forEach(function (l) {
+              var meio = tabela.y0 + (l.bbox.y0 + l.bbox.y1) / 2;
+              for (var c = 0; c < tabela.celulas.length; c++) {
+                if (meio > tabela.celulas[c].y0 && meio < tabela.celulas[c].y1) { textos[c].push(l.text.trim()); break; }
+              }
+            });
+            textos.forEach(function (partes, c) {
+              var t = partes.join(' ').replace(/\s+/g, ' ').trim()
+                .replace(/^[^\wÀ-ú]+|[^\wÀ-ú.)]+$/g, '');  // aspas e sujeira nas pontas
+              if (!t || /^endere[çc]o$/i.test(t)) return;
+              if (tabela.celulas[c].cortada && !LOGRADOURO.test(t)) { descartadas++; return; }
+              enderecos.push(t);
+            });
+          });
+        });
+      });
+    })(n);
+    return cadeia;
+  }).then(function () {
+    return worker.terminate().then(function () { return { enderecos: enderecos, descartadas: descartadas }; });
+  }, function (e) {
+    if (worker) worker.terminate();
+    throw e;
+  });
+}
+
+// Texto primeiro; se o PDF não tiver texto, usa OCR.
+function lerRomaneio(buffer, progresso) {
+  return pdfjsLib.getDocument({ data: buffer }).promise.then(function (pdf) {
+    return linhasDoPdf(pdf).then(function (linhas) {
+      var enderecos = extrairEnderecos(linhas);
+      if (enderecos.length) return { enderecos: enderecos, descartadas: 0 };
+      return enderecosPorOcr(pdf, progresso);
+    });
+  });
+}
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+function lerPdf(f, buffer) {
+  if (!window.pdfjsLib) return Promise.reject(new Error('Não consegui carregar o leitor de PDF. Confira a internet e tente de novo.'));
+  var rota = f.name.replace(/\.[^.]+$/, '');
+  return lerRomaneio(buffer, function (t) { aviso(rota + ': ' + t, 'info'); }).then(function (r) {
+    if (!r.enderecos.length) throw new Error('Não achei endereços no PDF ' + f.name + '.');
+    return r.enderecos.map(function (e, i) { return { rota: rota, pedido: String(i + 1), endereco: e, bairro: '', cidade: '', cep: '', lat: null, lng: null }; });
+  });
+}
+function lerArquivo(f) {
+  return new Promise(function (ok, erro) {
+    var r = new FileReader();
+    r.onerror = function () { erro(new Error('Não consegui abrir ' + f.name)); };
+    r.onload = function () {
+      var b = new Uint8Array(r.result);
+      if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) { lerPdf(f, r.result).then(ok, erro); return; }  // %PDF
+      try {
+        var wb = XLSX.read(new Uint8Array(r.result), { type: 'array' });
+        var linhas = [];
+        wb.SheetNames.forEach(function (nome) {
+          var dados = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '', raw: false });
+          var hi = -1;
+          for (var i = 0; i < Math.min(dados.length, 15); i++) { var m = acharColunas(dados[i]); if (m.endereco != null || (m.lat != null && m.lng != null)) { hi = i; break; } }
+          if (hi < 0) return;
+          var m2 = acharColunas(dados[hi]);
+          for (var j = hi + 1; j < dados.length; j++) {
+            var l = dados[j]; if (!l || !l.join('').trim()) continue;
+            var g = function (k) { return m2[k] != null ? String(l[m2[k]] || '').trim() : ''; };
+            var end = g('endereco'); if (g('numero') && end.indexOf(g('numero')) < 0) end += ', ' + g('numero');
+            var lat = numero(g('lat')), lng = numero(g('lng'));
+            if (!end && !(isFinite(lat) && isFinite(lng))) continue;
+            linhas.push({ rota: g('rota') || f.name.replace(/\.[^.]+$/, ''), pedido: g('pedido'), endereco: end, bairro: g('bairro'), cidade: g('cidade'), cep: g('cep'),
+              lat: isFinite(lat) ? lat : null, lng: isFinite(lng) ? lng : null });
+          }
+        });
+        ok(linhas);
+      } catch (e) { erro(new Error('Não consegui ler ' + f.name + ': ' + e.message)); }
+    };
+    r.readAsArrayBuffer(f);
+  });
+}
+function escolherArquivos(lista) {
+  arquivos = [].slice.call(lista || []);
+  $('arquivosInfo').textContent = arquivos.length ? arquivos.length + ' arquivo(s): ' + arquivos.map(function (f) { return f.name; }).join(', ') : '';
+  $('btnAnalisar').disabled = !arquivos.length;
+}
+$('arquivos').addEventListener('change', function () { escolherArquivos(this.files); });
+['dragenter', 'dragover'].forEach(function (t) { $('up').addEventListener(t, function () { $('up').classList.add('arrastando'); }); });
+['dragleave', 'drop'].forEach(function (t) { $('up').addEventListener(t, function () { $('up').classList.remove('arrastando'); }); });
+
+// ------------------------------------------------ busca de coordenadas (só para quem não tem)
+function chamarApi(corpo) {
+  corpo.chave = CHAVE_APP;
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.erro || 'Falha no servidor'); return j.dados; });
+}
+function textoBusca(l) {
+  return [l.endereco, l.bairro, l.cidade || $('cidadePadrao').value.trim(), l.cep].filter(Boolean).join(' - ');
+}
+async function localizar(linhas) {
+  var falta = {}, chaves = [];
+  linhas.forEach(function (l) { if (l.lat == null) { var t = textoBusca(l); if (!(t in falta)) { falta[t] = null; chaves.push(t); } } });
+  if (!chaves.length) return;
+  $('prog').style.display = 'block';
+  for (var i = 0; i < chaves.length; i += 50) {
+    aviso('Buscando ' + chaves.length + ' endereço(s) sem coordenada no Google Maps… ' + Math.min(i + 50, chaves.length) + '/' + chaves.length, 'esp');
+    $('prog').firstChild.style.width = (100 * i / chaves.length) + '%';
+    var parte = chaves.slice(i, i + 50);
+    var res = await chamarApi({ acao: 'pontos', enderecos: parte, cidade: '' });
+    parte.forEach(function (t, k) { falta[t] = res[k]; });
+  }
+  $('prog').firstChild.style.width = '100%';
+  linhas.forEach(function (l) { if (l.lat == null) { var p = falta[textoBusca(l)]; if (p) { l.lat = p.lat; l.lng = p.lng; l.aprox = p.precisao_baixa; } } });
+}
+
+// ------------------------------------------------ análise
+var ultima = null;
+function analisar(linhas, limite) {
+  var porRota = {};
+  linhas.forEach(function (l) { (porRota[l.rota] = porRota[l.rota] || []).push(l); });
+  var nomes = Object.keys(porRota).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); });
+  var rotas = nomes.map(function (nome, idx) {
+    var ls = porRota[nome];
+    var pts = {}; // agrupa por coordenada
+    ls.forEach(function (l) { if (l.lat == null) return; var k = l.lat.toFixed(5) + ',' + l.lng.toFixed(5); (pts[k] = pts[k] || { lat: l.lat, lng: l.lng, linhas: [] }).linhas.push(l); });
+    var ps = Object.keys(pts).map(function (k) { return pts[k]; });
+    var r = { nome: nome, cor: CORES[idx % CORES.length], linhas: ls, pontos: ps, miolo: [], fora: [], semLocal: ls.filter(function (l) { return l.lat == null; }).length, ponta: 0 };
+    if (ps.length >= 3) {
+      r.centro = { lat: mediana(ps.map(function (p) { return p.lat; })), lng: mediana(ps.map(function (p) { return p.lng; })) };
+      var dc = ps.map(function (p) { return distKm(r.centro, p); });
+      var corte = dc.slice().sort(function (a, b) { return a - b; })[Math.floor(dc.length * 0.8)];
+      ps.forEach(function (p, i) { (dc[i] <= corte ? r.miolo : r.resto = r.resto || []).push(p); });
+    } else r.miolo = ps.slice();
+    for (var a = 0; a < r.miolo.length; a++) for (var b = a + 1; b < r.miolo.length; b++) r.ponta = Math.max(r.ponta, distKm(r.miolo[a], r.miolo[b]) * FATOR_RUA);
+    return r;
+  });
+  function pertoDe(p, lista) { var m = Infinity, q = null; lista.forEach(function (x) { var d = distKm(p, x); if (d < m) { m = d; q = x; } }); return { km: m * FATOR_RUA, ponto: q }; }
+  rotas.forEach(function (r) {
+    (r.resto || []).forEach(function (p) {
+      var perto = pertoDe(p, r.miolo);
+      if (perto.km < limite) { r.miolo.push(p); return; }
+      var melhor = null;
+      rotas.forEach(function (o) { if (o === r || !o.miolo.length) return; var x = pertoDe(p, o.miolo); if (x.km < perto.km * 0.6 && (!melhor || x.km < melhor.km)) melhor = { rota: o, km: x.km }; });
+      r.fora.push({ ponto: p, km: perto.km, perto: perto.ponto, melhor: melhor });
+    });
+    r.fora.sort(function (a, b) { return b.km - a.km; });
+  });
+  return rotas;
+}
+
+// ------------------------------------------------ tela
+var mapa = null, camadas = null;
+function iniciarMapa() {
+  if (mapa || typeof L === 'undefined') return !!mapa;
+  mapa = L.map('mapa', { preferCanvas: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  camadas = L.layerGroup().addTo(mapa);
+  return true;
+}
+function rotuloPonto(p) {
+  return p.linhas.map(function (l) { return esc(l.endereco || '(sem endereço)') + (l.pedido ? ' <span class="mut">· ' + esc(l.pedido) + '</span>' : ''); }).join('<br>');
+}
+function desenharMapa() {
+  if (!iniciarMapa()) { $('mapa').style.display = 'none'; $('mapaVazio').style.display = 'flex'; return; }
+  camadas.clearLayers();
+  var filtro = $('filtroRota').value, soFora = $('soFora').checked, limites = [];
+  ultima.forEach(function (r) {
+    if (filtro && r.nome !== filtro) return;
+    var foraSet = r.fora.map(function (f) { return f.ponto; });
+    if (!soFora) r.pontos.forEach(function (p) {
+      if (foraSet.indexOf(p) >= 0) return;
+      L.circleMarker([p.lat, p.lng], { radius: 5, color: r.cor, weight: 1, fillColor: r.cor, fillOpacity: .75 })
+        .bindPopup('<b>' + esc(r.nome) + '</b><br>' + rotuloPonto(p)).addTo(camadas);
+      limites.push([p.lat, p.lng]);
+    });
+    r.fora.forEach(function (f) {
+      if (f.perto) L.polyline([[f.ponto.lat, f.ponto.lng], [f.perto.lat, f.perto.lng]], { color: '#6D28D9', weight: 2, dashArray: '6 6' }).addTo(camadas);
+      L.circleMarker([f.ponto.lat, f.ponto.lng], { radius: 9, color: '#6D28D9', weight: 3, fillColor: r.cor, fillOpacity: 1 })
+        .bindPopup('<b>Fora da área · ' + esc(r.nome) + '</b><br>' + rotuloPonto(f.ponto) + '<br>≈ ' + fmtKm(f.km) + ' das outras entregas' +
+          (f.melhor ? '<br><span class="sug">Encaixa melhor em ' + esc(f.melhor.rota.nome) + ' (≈ ' + fmtKm(f.melhor.km) + ')</span>' : '')).addTo(camadas);
+      limites.push([f.ponto.lat, f.ponto.lng]);
+    });
+  });
+  setTimeout(function () { mapa.invalidateSize(); if (limites.length) mapa.fitBounds(limites, { padding: [30, 30], maxZoom: 15 }); }, 50);
+}
+function desenhar() {
+  var rotas = ultima, totPac = 0, totEnd = 0, totFora = 0, pacFora = 0, sem = 0;
+  rotas.forEach(function (r) { totPac += r.linhas.length; totEnd += r.pontos.length; totFora += r.fora.length; sem += r.semLocal;
+    r.fora.forEach(function (f) { pacFora += f.ponto.linhas.length; }); });
+  $('stats').innerHTML =
+    '<div class="stat"><div class="v">' + rotas.length + '</div><div class="l">Rotas</div></div>' +
+    '<div class="stat"><div class="v">' + totPac + '</div><div class="l">Pacotes</div></div>' +
+    '<div class="stat"><div class="v">' + totEnd + '</div><div class="l">Endereços no mapa</div></div>' +
+    '<div class="stat roxo"><div class="v">' + pacFora + '</div><div class="l">Pacotes fora da área (' + (totPac ? Math.round(100 * pacFora / totPac) : 0) + '%)</div></div>' +
+    '<div class="stat verm"><div class="v">' + sem + '</div><div class="l">Sem localização</div></div>';
+  $('filtroRota').innerHTML = '<option value="">Todas as rotas</option>' + rotas.map(function (r) { return '<option>' + esc(r.nome) + '</option>'; }).join('');
+  var linhasFora = [];
+  rotas.forEach(function (r) { r.fora.forEach(function (f) { linhasFora.push({ r: r, f: f }); }); });
+  linhasFora.sort(function (a, b) { return b.f.km - a.f.km; });
+  $('tabFora').querySelector('tbody').innerHTML = linhasFora.length ? linhasFora.map(function (x, i) {
+    return '<tr class="clic" data-i="' + i + '"><td><span class="cor" style="background:' + x.r.cor + '"></span>' + esc(x.r.nome) + '</td><td>' + rotuloPonto(x.f.ponto) + '</td><td><span class="pill fora">≈ ' + fmtKm(x.f.km) + '</span></td><td>' +
+      (x.f.melhor ? '<span class="sug">' + esc(x.f.melhor.rota.nome) + '</span><div class="mut peq">a ≈ ' + fmtKm(x.f.melhor.km) + '</div>' : '<span class="mut peq">nenhuma rota mais perto</span>') + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="mut">Nenhum pacote fora da área com esse limite. 👍</td></tr>';
+  window.__linhasFora = linhasFora;
+  $('rotas').querySelector('tbody').innerHTML = rotas.map(function (r) {
+    var pf = 0; r.fora.forEach(function (f) { pf += f.ponto.linhas.length; });
+    return '<tr><td><span class="cor" style="background:' + r.cor + '"></span><b>' + esc(r.nome) + '</b></td><td>' + r.linhas.length + '</td><td>' + r.pontos.length + '</td><td>' + (r.ponta ? '≈ ' + fmtKm(r.ponta) : '—') + '</td><td>' +
+      (pf ? '<span class="pill fora">' + pf + ' pacote' + (pf > 1 ? 's' : '') + '</span>' : '<span class="pill ok">nenhum</span>') + '</td><td>' + (r.semLocal ? '<span class="pill" style="background:#FEF2F2;color:#B91C1C">' + r.semLocal + '</span>' : '0') + '</td></tr>';
+  }).join('');
+  $('resultado').style.display = 'flex';
+  $('btnCsv').disabled = $('btnCopiar').disabled = false;
+  desenharMapa();
+}
+$('tabFora').addEventListener('click', function (ev) {
+  var tr = ev.target.closest('tr.clic'); if (!tr || !mapa) return;
+  var x = window.__linhasFora[+tr.dataset.i];
+  mapa.setView([x.f.ponto.lat, x.f.ponto.lng], 15);
+  $('mapa').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$('filtroRota').addEventListener('change', desenharMapa);
+$('soFora').addEventListener('change', desenharMapa);
+$('limite').addEventListener('change', function () { if (window.__linhas) { ultima = analisar(window.__linhas, +$('limite').value); desenhar(); } });
+
+$('btnAnalisar').addEventListener('click', async function () {
+  var b = this; b.disabled = true; aviso('Lendo planilhas…', 'info');
+  try {
+    var linhas = [];
+    for (var i = 0; i < arquivos.length; i++) linhas = linhas.concat(await lerArquivo(arquivos[i]));
+    if (!linhas.length) throw new Error('Não achei endereços nem coordenadas nas planilhas. Confira se há uma coluna "Endereço" ou "Latitude/Longitude".');
+    await localizar(linhas);
+    window.__linhas = linhas;
+    ultima = analisar(linhas, +$('limite').value);
+    var sem = linhas.filter(function (l) { return l.lat == null; }).length;
+    aviso(linhas.length + ' pacotes analisados' + (sem ? ' · ' + sem + ' sem localização (confira o endereço)' : '') + '.', sem ? 'esp' : 'ok');
+    desenhar();
+  } catch (e) {
+    aviso(e.message, 'erro');
+  } finally { b.disabled = false; $('prog').style.display = 'none'; }
+});
+
+// ------------------------------------------------ exportar
+function textoResumo() {
+  var t = 'LogRota · pacotes fora da área (' + new Date().toLocaleDateString('pt-BR') + ')\n';
+  ultima.forEach(function (r) {
+    if (!r.fora.length) return;
+    t += '\n' + r.nome + ':\n';
+    r.fora.forEach(function (f) {
+      f.ponto.linhas.forEach(function (l) {
+        t += '• ' + (l.endereco || '') + (l.pedido ? ' (' + l.pedido + ')' : '') + ' — ≈ ' + fmtKm(f.km) + ' das outras' + (f.melhor ? ' → encaixa em ' + f.melhor.rota.nome : '') + '\n';
+      });
+    });
+  });
+  return t;
+}
+$('btnCopiar').addEventListener('click', function () {
+  var t = textoResumo();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { aviso('Resumo copiado. Cole no WhatsApp ou no e-mail.', 'ok'); }, function () { prompt('Copie o resumo:', t); });
+});
+$('btnCsv').addEventListener('click', function () {
+  var linhas = [['Rota', 'Pedido', 'Endereço', 'Latitude', 'Longitude', 'Situação', 'Km das outras entregas', 'Encaixa melhor em']];
+  ultima.forEach(function (r) {
+    var foraPorPonto = new Map(); r.fora.forEach(function (f) { foraPorPonto.set(f.ponto, f); });
+    r.linhas.forEach(function (l) {
+      var p = r.pontos.filter(function (q) { return q.linhas.indexOf(l) >= 0; })[0], f = p && foraPorPonto.get(p);
+      linhas.push([r.nome, l.pedido, l.endereco, l.lat == null ? '' : l.lat, l.lng == null ? '' : l.lng, l.lat == null ? 'Sem localização' : (f ? 'Fora da área' : 'Na área'),
+        f ? Math.round(f.km * 10) / 10 : '', f && f.melhor ? f.melhor.rota.nome : '']);
+    });
+  });
+  var ws = XLSX.utils.aoa_to_sheet(linhas), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Fora de rota');
+  XLSX.writeFile(wb, 'LogRota_fora_de_rota.xlsx');
+});
+</script>
+</body>
+</html>
