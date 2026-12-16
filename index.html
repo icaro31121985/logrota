@@ -407,7 +407,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.7</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.8</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -476,7 +476,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="ibge.js?v=3"></script>
+<script src="ibge.js?v=4"></script>
 <script>
 // ------------------------------------------------ ligação com o servidor (Apps Script)
 // URL da implantação "API do app" (Executar como: Eu / Qualquer pessoa). Troque ao publicar.
@@ -1596,13 +1596,23 @@ function titulo(t) {
     .replace(/\b(De|Da|Do|Das|Dos|E)\b/g, function (w) { return w.toLowerCase(); });
 }
 function registrarRotaNoPainel(regioes) {
+  // Bairro de cada parada: do IBGE (endereço achado) ou do IBGE mais perto do ponto no mapa
+  var faltam = estado.paradas.map(function (p) { return (regioes && regioes[p.endereco]) ? null : { lat: p.lat, lng: p.lng }; });
+  var busca = (window.LogRotaIBGE && faltam.some(Boolean))
+    ? LogRotaIBGE.bairrosPorPontos(faltam, estado.inicio, estado.paradas.map(function (p) { return p.endereco; }))
+    : Promise.resolve([]);
+  busca.then(function (r) {
+    r.forEach(function (x, i) { if (x) regioes[estado.paradas[i].endereco] = x; });
+  }, function () {}).then(function () { enviarRotaAoPainel(regioes || {}); });
+}
+function enviarRotaAoPainel(regioes) {
   var q = quem();
   estado.idRota = hoje() + '-' + (q.motorista || 'motorista').toLowerCase().replace(/[^a-z0-9]+/g, '') + '-' + Date.now().toString(36);
   estado.motorista = q.motorista; estado.rotaCod = q.rota;
   var an = analisarArea(), fora = {};
   an.fora.forEach(function (f) { fora[f.i] = f.km; });
   var paradas = estado.paradas.map(function (p, i) {
-    var rg = (regioes && regioes[p.endereco]) || bairroCidadeDoTexto(p.endereco);
+    var rg = regioes[p.endereco] || bairroCidadeDoTexto(p.endereco);
     p.bairro = titulo(rg.bairro); p.cidade = titulo(rg.cidade);
     return { endereco: p.endereco, bairro: p.bairro + (p.cidade ? ' - ' + p.cidade : ''), lat: p.lat, lng: p.lng,
              pacotes: p.entregas || 1, codigos: p.codigos || [], fora_area: i in fora, fora_km: fora[i] || 0 };

@@ -32,7 +32,11 @@
   }
   // 'Rua X, 601 - Bairro' / 'RUA X - 601, BAIRRO, Cidade' -> {nome, numero, bairro}
   function partes(e) {
-    var m = /^(.*?)[,\-]\s*(\d{1,6})\b(.*)$/.exec(String(e || ''));
+    e = String(e || '');
+    var m = /^(.*?)[,\-]\s*(\d{1,6})\b(.*)$/.exec(e);
+    // Sem vírgula: "Rua Hermantino Coelho 595 Ap 31-B ..." (número depois de 2+ palavras); fica com o que vier primeiro
+    var m2 = /^((?:\S+\s+){2,}?)(\d{1,6})\b(.*)$/.exec(e);
+    if (m2 && (!m || m2[1].trim().length < m[1].length)) m = [m2[0], m2[1].trim(), m2[2], m2[3]];
     if (!m) return { nome: nomeRua(e), numero: 0, bairro: '' };
     var resto = m[3].replace(/^[\s,\-]+/, '');
     return { nome: nomeRua(m[1]), numero: +m[2], bairro: resto ? semAcento(resto.split(/[,\-]/)[0].trim()) : '' };
@@ -168,6 +172,51 @@
     return r;
   }
 
+  // Bairro pelo ponto: o bairro mais comum entre os endereços do IBGE mais próximos (até ~250 m)
+  var grades = {};
+  function grade(regiao, db) {
+    if (grades[regiao.id]) return grades[regiao.id];
+    var g = {}, st = db.prepare('SELECT e.lat, e.lng, b.nome FROM e JOIN bairros b ON b.id = e.bairro');
+    while (st.step()) {
+      var r = st.get(), k = Math.floor(r[0] / 2000) + '|' + Math.floor(r[1] / 2000);   // células de ~200 m
+      (g[k] = g[k] || []).push([r[0] / 1e6, r[1] / 1e6, r[2]]);
+    }
+    st.free();
+    return (grades[regiao.id] = g);
+  }
+  function bairroPerto(g, lat, lng) {
+    var ci = Math.floor(lat * 500), cj = Math.floor(lng * 500), perto = [];
+    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) (g[(ci + a) + '|' + (cj + b)] || []).forEach(function (r) {
+      var d = (r[0] - lat) * (r[0] - lat) + (r[1] - lng) * (r[1] - lng);
+      if (d < 6e-6) perto.push([d, r[2]]);
+    });
+    if (!perto.length) {  // nada a ~250 m (shopping, área grande): pega o endereço mais perto num raio maior
+      for (a = -6; a <= 6; a++) for (b = -6; b <= 6; b++) (g[(ci + a) + '|' + (cj + b)] || []).forEach(function (r) {
+        perto.push([(r[0] - lat) * (r[0] - lat) + (r[1] - lng) * (r[1] - lng), r[2]]);
+      });
+      if (!perto.length) return '';
+      perto.sort(function (x, y) { return x[0] - y[0]; });
+      return perto[0][1];
+    }
+    perto.sort(function (x, y) { return x[0] - y[0]; });
+    var cont = {}, melhor = '';
+    perto.slice(0, 12).forEach(function (p) { cont[p[1]] = (cont[p[1]] || 0) + 1; if (!melhor || cont[p[1]] > cont[melhor]) melhor = p[1]; });
+    return melhor;
+  }
+  // pontos: [{lat,lng}] -> [{bairro, cidade}|null]
+  function bairrosPorPontos(pontos, origem, enderecos) {
+    var regiao = escolherRegiao(origem, enderecos);
+    if (!regiao) return Promise.resolve(pontos.map(function () { return null; }));
+    return abrir(regiao).then(function (db) {
+      var g = grade(regiao, db);
+      return pontos.map(function (p) {
+        if (!p || !isFinite(p.lat) || !isFinite(p.lng)) return null;
+        var b = bairroPerto(g, +p.lat, +p.lng);
+        return b ? { bairro: b, cidade: regiao.nome } : null;
+      });
+    }).catch(function () { return pontos.map(function () { return null; }); });
+  }
+
   // enderecos: lista de textos. Devolve {regiao, pontos:[{lat,lng,como,aproximado}|null]} (pontos vazio se não houver banco)
   function localizar(enderecos, origem, progresso) {
     var regiao = escolherRegiao(origem, enderecos);
@@ -177,5 +226,5 @@
     }).catch(function () { return { regiao: null, pontos: [] }; });
   }
 
-  window.LogRotaIBGE = { localizar: localizar, buscar: buscar, partes: partes, nomeRua: nomeRua, regioes: REGIOES };
+  window.LogRotaIBGE = { localizar: localizar, bairrosPorPontos: bairrosPorPontos, buscar: buscar, partes: partes, nomeRua: nomeRua, regioes: REGIOES };
 })();
