@@ -483,36 +483,94 @@ function agora_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo',
 function texto_(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, max || 200); }
 function num_(v) { var n = Number(v); return isFinite(n) ? n : ''; }
 
-// O app manda a rota assim que ela é montada (e de novo, se o motorista remontar: substitui).
+// O app manda a rota assim que ela é montada. Se a mesma rota (mesmo dia + motorista + código da rota)
+// já estiver na planilha — o motorista subiu o romaneio de novo —, junta em vez de somar:
+// pacote que já estava mantém o status (entregue, não entregue, hora, ponto); só entra o que é novo;
+// pacote antigo que não veio no romaneio novo continua no fim da lista. Nada fica duplicado.
+function normal_(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+
 function registrarRota(r) {
   if (!r || !r.id || !r.paradas || !r.paradas.length) throw new Error('Rota vazia.');
   if (r.paradas.length > 400) throw new Error('Rota grande demais.');
-  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     var ss = planilha_(), abaR = ss.getSheetByName('Rotas'), abaP = ss.getSheetByName('Paradas');
-    var id = texto_(r.id, 80);
-    apagarRota_(abaR, abaP, id);
-    var pacotes = 0, fora = 0;
-    var linhas = r.paradas.map(function (p, i) {
-      var n = Number(p.pacotes) || 1; pacotes += n; if (p.fora_area) fora++;
-      return [id + '|' + (i + 1), id, texto_(r.data, 10), texto_(r.motorista, 60), texto_(r.rota, 30), i + 1, texto_(p.endereco, 200),
-              texto_(p.bairro, 80), num_(p.lat), num_(p.lng), n, texto_((p.codigos || []).join(' '), 300),
-              p.fora_area ? 'sim' : '', p.fora_area ? num_(Math.round(p.fora_km * 10) / 10) : '', 'pendente', 0, 0, agora_(), '', ''];
+    var id = texto_(r.id, 80), data = texto_(r.data, 10);
+    var mesma = function (d, m, ro) { return String(d) === data && normal_(m) === normal_(r.motorista) && normal_(ro) === normal_(r.rota); };
+
+    // Paradas antigas desta rota (qualquer id anterior do mesmo dia/motorista/rota)
+    var nP = abaP.getLastRow(), velhas = [], linhasVelhas = [];
+    if (nP >= 2) {
+      abaP.getRange(2, 1, nP - 1, COLS_PARADAS.length).getValues().forEach(function (v, k) {
+        if (v[1] === id || mesma(v[2], v[3], v[4])) { velhas.push(v); linhasVelhas.push(k + 2); }
+      });
+    }
+    var porCodigo = {}, porEndereco = {};
+    velhas.forEach(function (v, k) {
+      String(v[11] || '').split(/\s+/).filter(Boolean).forEach(function (c) { porCodigo[c] = k; });
+      porEndereco[normal_(v[6])] = k;
     });
+    var usadas = {};
+
+    var pacotes = 0, fora = 0, linhas = [];
+    r.paradas.forEach(function (p, i) {
+      var n = Number(p.pacotes) || 1, cods = (p.codigos || []).map(String);
+      var k = -1;
+      cods.some(function (c) { if (c in porCodigo && !usadas[porCodigo[c]]) { k = porCodigo[c]; return true; } return false; });
+      if (k < 0 && (normal_(p.endereco) in porEndereco) && !usadas[porEndereco[normal_(p.endereco)]]) k = porEndereco[normal_(p.endereco)];
+      var st = ['pendente', 0, 0, agora_(), '', ''];
+      if (k >= 0) {
+        usadas[k] = true;
+        var v = velhas[k];
+        st = [v[14] || 'pendente', Number(v[15]) || 0, Number(v[16]) || 0, v[17] || agora_(), v[18], v[19]];
+        if (st[0] === 'entregue' && n > (Number(v[10]) || 1)) st[0] = 'parcial';   // chegou pacote novo no mesmo endereço
+      }
+      pacotes += n; if (p.fora_area) fora++;
+      linhas.push([id + '|' + (i + 1), id, data, texto_(r.motorista, 60), texto_(r.rota, 30), i + 1, texto_(p.endereco, 200),
+                   texto_(p.bairro, 80), num_(p.lat), num_(p.lng), n, texto_(cods.join(' '), 300),
+                   p.fora_area ? 'sim' : '', p.fora_area ? num_(Math.round(p.fora_km * 10) / 10) : ''].concat(st));
+    });
+    // Antigas que não vieram no romaneio novo: ficam no fim (não se perde o que já foi feito)
+    velhas.forEach(function (v, k) {
+      if (usadas[k]) return;
+      var ord = linhas.length + 1, n = Number(v[10]) || 1;
+      pacotes += n; if (v[12]) fora++;
+      linhas.push([id + '|' + ord, id, data, texto_(r.motorista, 60), texto_(r.rota, 30), ord].concat(v.slice(6)));
+    });
+
+    apagarLinhas_(abaP, linhasVelhas);
+    var linhasRotas = [], nR = abaR.getLastRow();
+    if (nR >= 2) abaR.getRange(2, 1, nR - 1, 4).getValues().forEach(function (v, k) {
+      if (v[0] === id || mesma(v[1], v[2], v[3])) linhasRotas.push(k + 2);
+    });
+    apagarLinhas_(abaR, linhasRotas);
+
     escrever_(abaP, abaP.getLastRow() + 1, 1, linhas);
-    escrever_(abaR, abaR.getLastRow() + 1, 1, [[id, texto_(r.data, 10), texto_(r.motorista, 60), texto_(r.rota, 30), texto_(r.veiculo, 10),
+    escrever_(abaR, abaR.getLastRow() + 1, 1, [[id, data, texto_(r.motorista, 60), texto_(r.rota, 30), texto_(r.veiculo, 10),
                     num_(r.inicio && r.inicio.lat), num_(r.inicio && r.inicio.lng), linhas.length, pacotes,
                     num_(Math.round((Number(r.km) || 0) * 10) / 10), fora, agora_()]]);
-    return { id: id, paradas: linhas.length };
+    return { id: id, paradas: linhas.length, ja_existiam: Object.keys(usadas).length, novas: r.paradas.length - Object.keys(usadas).length };
   } finally { lock.releaseLock(); }
+}
+
+// Apaga linhas (números de linha da planilha) em blocos seguidos, de baixo para cima
+function apagarLinhas_(aba, linhas) {
+  linhas = linhas.slice().sort(function (a, b) { return b - a; });
+  var i = 0;
+  while (i < linhas.length) {
+    var fim = linhas[i], ini = fim;
+    while (i + 1 < linhas.length && linhas[i + 1] === ini - 1) { i++; ini--; }
+    aba.deleteRows(ini, fim - ini + 1);
+    i++;
+  }
 }
 
 function apagarRota_(abaR, abaP, id) {
   [abaP, abaR].forEach(function (aba) {
-    var col = aba === abaP ? 2 : 1, n = aba.getLastRow();
+    var col = aba === abaP ? 2 : 1, n = aba.getLastRow(), linhas = [];
     if (n < 2) return;
-    var ids = aba.getRange(2, col, n - 1, 1).getValues();
-    for (var i = ids.length - 1; i >= 0; i--) if (ids[i][0] === id) aba.deleteRow(i + 2);
+    aba.getRange(2, col, n - 1, 1).getValues().forEach(function (v, k) { if (v[0] === id) linhas.push(k + 2); });
+    apagarLinhas_(aba, linhas);
   });
 }
 
@@ -591,8 +649,15 @@ function criarAbasDeAnalise_(ss) {
   res.getRange('I2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(F2:F/E2:E;0)))');
   res.getRange('J2').setFormula('=ARRAYFORMULA(IF(A2:A="";;COUNTIFS(Paradas!C:C;A2:A;Paradas!D:D;B2:B;Paradas!M:M;"sim")))');
   res.getRange('K2').setFormula('=ARRAYFORMULA(IF(A2:A="";;SUMIFS(Rotas!J:J;Rotas!B:B;A2:A;Rotas!C:C;B2:B)))');
+  res.getRange('L1:N1').setValues([['Região principal', 'Cidade', '% da rota na região']]);
+  // Região principal = bairro com mais pacotes da rota (a aba Regiões rodadas já vem ordenada assim)
+  var chaveReg = "'Regiões rodadas'!A2:A&\"|\"&'Regiões rodadas'!B2:B&\"|\"&'Regiões rodadas'!C2:C";
+  var topo = 'XLOOKUP(A2:A&"|"&B2:B&"|"&C2:C;' + chaveReg + ';';
+  res.getRange('L2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(REGEXEXTRACT(' + topo + '\'Regiões rodadas\'!D2:D;"");"^(.*) - [^-]+$");"")))');
+  res.getRange('M2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(REGEXEXTRACT(' + topo + '\'Regiões rodadas\'!D2:D;"");"- ([^-]+)$");"")))');
+  res.getRange('N2').setFormula('=ARRAYFORMULA(IF(A2:A="";;IFERROR(TO_PERCENT(ROUND(' + topo + '\'Regiões rodadas\'!F2:F;"");2));"")))');
   res.getRange('I2:I').setNumberFormat('0%');
-  res.getRange('A1:K1').setFontWeight('bold'); res.setFrozenRows(1);
+  res.getRange('A1:N1').setFontWeight('bold'); res.setFrozenRows(1);
 
   var reg = ss.getSheetByName('Regiões rodadas') || ss.insertSheet('Regiões rodadas', 1);
   reg.clear();

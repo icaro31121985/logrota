@@ -407,7 +407,7 @@
     <button class="btnPrim" id="btnColar" type="button">Montar rota</button>
   </div>
   <div id="aviso"></div>
-  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.8</p>
+  <p class="obs rodape">O romaneio é lido no seu celular. Só os endereços vão para o Google Maps.<br>LogRota v4.9</p>
 </section>
 
 <!-- ============ ROTA ============ -->
@@ -1360,13 +1360,35 @@ function processar(obterLido) {
     aviso(lido.enderecos.length + ' entregas lidas (' + grupos.length + ' endereços' + (achados ? ', ' + achados + ' achados no banco do IBGE' : '') + '). Otimizando a rota... (pode levar até 1 minuto)', 'carregando');
     google.script.run
       .withSuccessHandler(function (r) {
+        // Mesmo romaneio subido de novo no mesmo dia: o que já foi entregue ou não entregue continua marcado
+        var antes = {}, q0 = quem();
+        if (estado && estado.data === hoje() && estado.paradas && estado.motorista === q0.motorista && estado.rotaCod === q0.rota) {
+          estado.paradas.forEach(function (pp) {
+            var tudo = pp.entregue && !pp.insucesso, f = feitosDe(pp), x = falhasDe(pp);
+            for (var k = 0; k < (pp.entregas || 1); k++) if (tudo || f[k] || x[k]) {
+              var v = x[k] ? 'falha' : 'ok', c = (pp.codigos || [])[k];
+              if (c) antes['c|' + c] = v; else antes['e|' + pp.endereco + '|' + k] = v;   // sem código: pelo endereço
+            }
+          });
+        }
+        var mantidos = 0;
         estado = { data: hoje(), origem: typeof origem === 'string' ? origem : '',
                    inicio: typeof origem === 'object' ? { lat: origem.lat, lng: origem.lng } : null,
-                   paradas: r.paradas.map(function (p) { p.entregue = false; return p; }),
+                   paradas: r.paradas.map(function (p) {
+                     p.entregue = false;
+                     var cods = p.codigos || [], n = p.entregas || 1, f = feitosDe(p), x = falhasDe(p), marcados = 0;
+                     for (var k = 0; k < n; k++) {
+                       var v = cods[k] ? antes['c|' + cods[k]] : antes['e|' + p.endereco + '|' + k];
+                       if (v) { marcados++; if (v === 'ok') f[k] = true; else x[k] = true; }
+                     }
+                     if (marcados) { mantidos += marcados; if (marcados === n) { p.entregue = true; p.insucesso = x.some(Boolean); } }
+                     return p;
+                   }),
                    nao_localizados: r.nao_localizados, avisos: r.avisos };
         salvar(); desenhar();
         try { registrarRotaNoPainel(regioes); } catch (e) {}
         var t = 'Rota pronta: ' + r.paradas.length + ' paradas, ' + r.total_entregas + ' entregas.';
+        if (mantidos) t += ' ' + mantidos + ' pacote(s) que você já tinha marcado continuam marcados.';
         if (r.nao_localizados.length) t += ' ' + r.nao_localizados.length + ' sem localização (veja abaixo).';
         if (lido.descartadas) t += ' ' + lido.descartadas + ' linha(s) cortada(s) na quebra de página foram ignoradas: confira no papel.';
         aviso(t, 'sucesso');
@@ -1607,7 +1629,9 @@ function registrarRotaNoPainel(regioes) {
 }
 function enviarRotaAoPainel(regioes) {
   var q = quem();
-  estado.idRota = hoje() + '-' + (q.motorista || 'motorista').toLowerCase().replace(/[^a-z0-9]+/g, '') + '-' + Date.now().toString(36);
+  // Mesmo dia + motorista + rota = mesma rota: subir o romaneio de novo substitui (não duplica na planilha)
+  var slug = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); };
+  estado.idRota = hoje() + '-' + (slug(q.motorista) || 'motorista') + '-' + (slug(q.rota) || 'rota');
   estado.motorista = q.motorista; estado.rotaCod = q.rota;
   var an = analisarArea(), fora = {};
   an.fora.forEach(function (f) { fora[f.i] = f.km; });
